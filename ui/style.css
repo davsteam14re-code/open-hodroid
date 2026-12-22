@@ -474,6 +474,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 @keyframes blink { 50% { opacity: .2; } }
 .chat-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 
+/* ---------- Servidor na rede / fontes ---------- */
+.source-select { max-width: 46vw; padding: 8px 10px; font-size: 13px; }
+.net-addrs code {
+  display: inline-block;
+  background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+  padding: 3px 8px; margin: 2px 0; font-size: 12.5px;
+}
+.ha-item { display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 13px; }
+
 /* ---------- Folha do catálogo ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 40;

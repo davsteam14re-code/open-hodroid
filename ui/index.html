@@ -42,6 +42,11 @@
           <div class="bar"><div class="bar-fill" id="diskBar"></div></div>
           <div class="sub" id="diskText">…</div>
         </article>
+        <article class="card">
+          <h3>Servidor na rede</h3>
+          <div class="sub" style="margin-bottom:8px">Abra de qualquer navegador da casa:</div>
+          <div class="net-addrs" id="netAddrs">…</div>
+        </article>
         <article class="card quick">
           <h3>Atalhos</h3>
           <div class="quick-actions">
@@ -77,6 +82,7 @@
     <!-- ARQUIVOS -->
     <section id="tab-files" class="tab">
       <div class="toolbar">
+        <select id="sourceSelect" class="source-select" title="Fonte"></select>
         <button class="btn ghost" id="upBtn" title="Subir pasta">⬆</button>
         <span class="crumbs" id="crumbs">/</span>
         <label class="btn" id="uploadBtn">

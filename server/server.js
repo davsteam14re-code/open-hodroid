@@ -18,7 +18,7 @@ const DATA = path.join(ROOT, 'data');
 const DECK_FILE = path.join(DATA, 'deck.json');
 const NOTES_FILE = path.join(DATA, 'notes.json');
 const PORT = Number(process.env.PORT || 8780);
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 
 fs.mkdirSync(STORAGE, { recursive: true });
 fs.mkdirSync(DATA, { recursive: true });
@@ -129,8 +129,10 @@ function apiSysinfo(res) {
 }
 
 function apiFiles(res, url) {
+  const base = resolveSource(url.searchParams.get('root'));
+  if (!base) return json(res, 400, { error: 'fonte invalida' });
   const rel = url.searchParams.get('path') || '';
-  const dir = safeJoin(STORAGE, rel);
+  const dir = safeJoin(base, rel);
   if (!dir) return json(res, 400, { error: 'caminho invalido' });
   if (!fs.existsSync(dir)) return json(res, 404, { error: 'nao existe' });
   if (!fs.statSync(dir).isDirectory()) return json(res, 400, { error: 'nao e pasta' });
@@ -141,11 +143,13 @@ function apiFiles(res, url) {
     return { name: e.name, dir: e.isDirectory(), size, mtime };
   });
   items.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
-  json(res, 200, { path: rel.replace(/\\/g, '/'), items });
+  json(res, 200, { path: rel.replace(/\\/g, '/'), root: base, items });
 }
 
 function apiDownload(res, url) {
-  const file = safeJoin(STORAGE, url.searchParams.get('path'));
+  const base = resolveSource(url.searchParams.get('root'));
+  if (!base) return json(res, 400, { error: 'fonte invalida' });
+  const file = safeJoin(base, url.searchParams.get('path'));
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return json(res, 404, { error: 'arquivo nao encontrado' });
   }
@@ -159,8 +163,10 @@ function apiDownload(res, url) {
 }
 
 function apiDelete(res, url) {
-  const target = safeJoin(STORAGE, url.searchParams.get('path'));
-  if (!target || target === STORAGE) return json(res, 400, { error: 'caminho invalido' });
+  const base = resolveSource(url.searchParams.get('root'));
+  if (!base) return json(res, 400, { error: 'fonte invalida' });
+  const target = safeJoin(base, url.searchParams.get('path'));
+  if (!target || target === base) return json(res, 400, { error: 'caminho invalido' });
   if (!fs.existsSync(target)) return json(res, 404, { error: 'nao existe' });
   fs.rmSync(target, { recursive: true, force: true });
   json(res, 200, { ok: true });
@@ -169,7 +175,9 @@ function apiDelete(res, url) {
 function apiUpload(req, res, url) {
   const name = url.searchParams.get('name');
   if (!name) return json(res, 400, { error: 'nome obrigatorio' });
-  const dir = safeJoin(STORAGE, url.searchParams.get('path') || '');
+  const base = resolveSource(url.searchParams.get('root'));
+  if (!base) return json(res, 400, { error: 'fonte invalida' });
+  const dir = safeJoin(base, url.searchParams.get('path') || '');
   if (!dir) return json(res, 400, { error: 'caminho invalido' });
   fs.mkdirSync(dir, { recursive: true });
   const dest = safeJoin(dir, path.basename(name));
@@ -421,6 +429,89 @@ async function apiAssistant(req, res) {
   });
 }
 
+function apiNetwork(res) {
+  const addrs = [];
+  for (const [iface, list] of Object.entries(os.networkInterfaces())) {
+    for (const n of list || []) {
+      if (n.family === 'IPv4' && !n.internal) addrs.push({ iface, address: n.address });
+    }
+  }
+  json(res, 200, { port: PORT, addrs });
+}
+
+function apiDrives(res) {
+  const drives = [{ name: 'open HoDroid', path: STORAGE }];
+  if (process.platform === 'win32') {
+    for (let i = 67; i <= 90; i++) {
+      const letter = String.fromCharCode(i) + ':\\';
+      if (!fs.existsSync(letter)) continue;
+      let total = null, free = null;
+      try {
+        const st = fs.statfsSync(letter);
+        total = st.bsize * st.blocks;
+        free = st.bsize * st.bavail;
+      } catch (_) {}
+      drives.push({ name: letter.replace('\\', ''), path: letter, total, free });
+    }
+  } else {
+    drives.push({ name: '/', path: '/', total: null, free: null });
+    try {
+      if (fs.existsSync('/mnt')) for (const d of fs.readdirSync('/mnt')) drives.push({ name: '/mnt/' + d, path: '/mnt/' + d });
+    } catch (_) {}
+  }
+  json(res, 200, { drives });
+}
+
+function resolveSource(rootParam) {
+  if (!rootParam) return STORAGE;
+  const p = path.resolve(rootParam);
+  if (p === STORAGE) return STORAGE;
+  if (process.platform === 'win32' && /^[A-Za-z]:\\?$/.test(rootParam)) return p;
+  if (process.platform !== 'win32' && (rootParam === '/' || rootParam.startsWith('/mnt/'))) return p;
+  return null;
+}
+
+async function apiHA(req, res, url) {
+  const haUrl = (url.searchParams.get('url') || '').replace(/\/$/, '');
+  const token = url.searchParams.get('token') || '';
+  if (!haUrl || !token) return json(res, 400, { error: 'url e token obrigatorios' });
+  try {
+    if (req.method === 'GET') {
+      const r = await fetch(haUrl + '/api/states', {
+        headers: { Authorization: 'Bearer ' + token },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) return json(res, r.status, { error: 'Home Assistant respondeu ' + r.status });
+      const states = await r.json();
+      const known = /^(light|switch|fan|media_player|binary_sensor|sensor|climate)\./;
+      json(res, 200, {
+        states: states.filter((s) => known.test(s.entity_id)).slice(0, 200).map((s) => ({
+          id: s.entity_id,
+          state: s.state,
+          name: (s.attributes && s.attributes.friendly_name) || s.entity_id,
+        })),
+      });
+      return;
+    }
+    if (req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const entity = String(body.entity || '');
+      if (!/^[a-z_]+\.[a-z0-9_]+$/.test(entity)) return json(res, 400, { error: 'entidade invalida' });
+      const domain = entity.split('.')[0];
+      const r = await fetch(`${haUrl}/api/services/${domain}/toggle`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entity_id: entity }),
+        signal: AbortSignal.timeout(8000),
+      });
+      return json(res, r.ok ? 200 : r.status, r.ok ? { ok: true } : { error: 'Home Assistant respondeu ' + r.status });
+    }
+  } catch (e) {
+    return json(res, 502, { error: 'falha ao falar com o Home Assistant: ' + e.message });
+  }
+  json(res, 405, { error: 'metodo nao suportado' });
+}
+
 // ---------- Estatico ----------
 
 function staticFile(res, pathname) {
@@ -452,6 +543,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/clipboard') return apiClipboard(req, res);
     if (p === '/api/procs') return apiProcs(res);
     if (p === '/api/assistant') return apiAssistant(req, res);
+    if (p === '/api/network') return apiNetwork(res);
+    if (p === '/api/drives') return apiDrives(res);
+    if (p === '/api/ha') return apiHA(req, res, url);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {

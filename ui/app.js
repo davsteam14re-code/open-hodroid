@@ -163,10 +163,21 @@ refreshSystem();
 setInterval(refreshSystem, 4000);
 
 // ---------- arquivos ----------
-let cwd = '';
+let cwd = '', sourceRoot = '';
+function rootQuery() { return sourceRoot ? '&root=' + encodeURIComponent(sourceRoot) : ''; }
+async function loadSources() {
+  try {
+    const r = await api('/api/drives');
+    const sel = $('#sourceSelect');
+    sel.innerHTML = r.drives.map((d) =>
+      `<option value="${d.path}">${d.name}${d.free != null ? ' · ' + humanSize(d.free) + ' livres' : ''}</option>`).join('');
+    sourceRoot = sel.value;
+  } catch (_) {}
+}
+$('#sourceSelect').addEventListener('change', (e) => { sourceRoot = e.target.value; loadFiles(''); });
 async function loadFiles(rel = '') {
   try {
-    const data = await api('/api/files?path=' + encodeURIComponent(rel));
+    const data = await api('/api/files?path=' + encodeURIComponent(rel) + rootQuery());
     cwd = data.path;
     $('#crumbs').textContent = '/' + cwd;
     const list = $('#fileList');
@@ -182,12 +193,12 @@ async function loadFiles(rel = '') {
       row.addEventListener('click', (e) => {
         if (e.target.closest('.del')) return;
         if (it.dir) loadFiles(joinPath(cwd, it.name));
-        else window.open('/api/file?path=' + encodeURIComponent(joinPath(cwd, it.name)), '_blank');
+        else window.open('/api/file?path=' + encodeURIComponent(joinPath(cwd, it.name)) + rootQuery(), '_blank');
       });
       row.querySelector('.del').addEventListener('click', async () => {
         if (!confirm('Apagar "' + it.name + '"?')) return;
         try {
-          await api('/api/file?path=' + encodeURIComponent(joinPath(cwd, it.name)), { method: 'DELETE' });
+          await api('/api/file?path=' + encodeURIComponent(joinPath(cwd, it.name)) + rootQuery(), { method: 'DELETE' });
           toast('Apagado: ' + it.name);
           loadFiles(cwd);
         } catch (err) { toast('Erro: ' + err.message); }
@@ -207,7 +218,7 @@ $('#upBtn').addEventListener('click', () => {
 $('#fileInput').addEventListener('change', async (e) => {
   for (const f of e.target.files) {
     try {
-      await api('/api/upload?path=' + encodeURIComponent(cwd) + '&name=' + encodeURIComponent(f.name), {
+      await api('/api/upload?path=' + encodeURIComponent(cwd) + '&name=' + encodeURIComponent(f.name) + rootQuery(), {
         method: 'POST',
         body: f,
       });
@@ -217,7 +228,19 @@ $('#fileInput').addEventListener('change', async (e) => {
   e.target.value = '';
   loadFiles(cwd);
 });
-loadFiles('');
+loadSources().then(() => loadFiles(''));
+
+// ---------- servidor na rede ----------
+async function loadNetwork() {
+  try {
+    const n = await api('/api/network');
+    const el = $('#netAddrs');
+    el.innerHTML = n.addrs.length
+      ? n.addrs.map((a) => `<code>http://${a.address}:${n.port}</code>`).join('<br>')
+      : '<span class="sub">sem rede local</span>';
+  } catch (_) {}
+}
+loadNetwork();
 
 // ---------- deck / widgets ----------
 let deck = { widgets: [] };
@@ -1112,3 +1135,42 @@ CATALOG.push(
   { type: 'photoframe', name: 'Moldura de fotos', icon: '🖼️' },
   { type: 'pagebuttons', name: 'Botões de páginas', icon: '🧭' },
 );
+
+// ---------- lote 4: Home Assistant ----------
+Object.assign(WIDGET_RENDER, {
+  homeassistant(box, w) {
+    w.url = w.url || 'http://homeassistant.local:8123';
+    w.token = w.token || '';
+    box.innerHTML = `<h3>🏠 Home Assistant</h3>
+      <input class="w-input" data-f="url" value="${w.url}" placeholder="http://homeassistant.local:8123">
+      <input class="w-input" data-f="token" value="${w.token}" placeholder="token de acesso (Long-Lived)" style="margin-top:6px">
+      <button class="glass-btn" data-t="load" style="margin-top:6px">Conectar</button>
+      <div class="w-list" data-role="ha" style="margin-top:8px"></div>`;
+    const out = box.querySelector('[data-role="ha"]');
+    const load = async () => {
+      w.url = box.querySelector('[data-f="url"]').value.trim();
+      w.token = box.querySelector('[data-f="token"]').value.trim();
+      saveDeck();
+      if (!w.token) { out.innerHTML = '<span class="sub">cole o token pra conectar</span>'; return; }
+      out.innerHTML = '<span class="sub">carregando…</span>';
+      try {
+        const r = await api('/api/ha?url=' + encodeURIComponent(w.url) + '&token=' + encodeURIComponent(w.token));
+        out.innerHTML = (r.states.slice(0, 12).map((s) =>
+          `<button class="glass-btn ha-item" data-e="${s.id}"><span>${s.name}</span><span class="sub">${s.state}</span></button>`).join('')) || '<span class="sub">nenhuma entidade</span>';
+        out.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', async () => {
+          try {
+            await api('/api/ha?url=' + encodeURIComponent(w.url) + '&token=' + encodeURIComponent(w.token), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ entity: b.dataset.e }),
+            });
+            toast('Alternado ✅');
+            load();
+          } catch (e) { toast('Erro: ' + e.message); }
+        }));
+      } catch (e) { out.innerHTML = '<span class="sub">erro: ' + e.message + '</span>'; }
+    };
+    box.querySelector('[data-t="load"]').addEventListener('click', load);
+  },
+});
+CATALOG.push({ type: 'homeassistant', name: 'Home Assistant', icon: '🏠' });
