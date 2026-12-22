@@ -12,9 +12,12 @@ const os = require('os');
 const { exec } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// Quando empacotado como .exe (pkg/SEA), arquivos graváveis vão pra pasta do usuário
+const IS_PKG = !!process.pkg;
+const BASE = IS_PKG ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'open-hodroid') : ROOT;
 const UI = path.join(ROOT, 'ui');
-const STORAGE = path.join(ROOT, 'storage');
-const DATA = path.join(ROOT, 'data');
+const STORAGE = path.join(BASE, 'storage');
+const DATA = path.join(BASE, 'data');
 const DECK_FILE = path.join(DATA, 'deck.json');
 const NOTES_FILE = path.join(DATA, 'notes.json');
 const PORT = Number(process.env.PORT || 8780);
@@ -321,12 +324,12 @@ async function apiAction(req, res) {
   }
   if (type === 'media') {
     if (!MEDIA_ACTIONS.has(value)) return json(res, 400, { error: 'acao de midia invalida: ' + value });
-    const script = path.join(__dirname, 'actions', 'media.ps1');
+    const script = path.join(ACTIONS_DIR, 'media.ps1');
     return exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${script}" -Action ${value}`, opts, done);
   }
   if (type === 'sys') {
     if (!SYS_ACTIONS.has(value)) return json(res, 400, { error: 'acao de sistema invalida: ' + value });
-    const script = path.join(__dirname, 'actions', 'sys.ps1');
+    const script = path.join(ACTIONS_DIR, 'sys.ps1');
     return exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${script}" -Action ${value}`, opts, done);
   }
   json(res, 400, { error: 'tipo de acao desconhecido: ' + type });
@@ -512,7 +515,16 @@ async function apiHA(req, res, url) {
   json(res, 405, { error: 'metodo nao suportado' });
 }
 
-const TOOLS = path.join(ROOT, 'tools');
+const TOOLS = path.join(BASE, 'tools');
+const ACTIONS_DIR = IS_PKG ? path.join(BASE, 'actions') : path.join(__dirname, 'actions');
+if (IS_PKG) {
+  try {
+    fs.mkdirSync(ACTIONS_DIR, { recursive: true });
+    for (const f of ['media.ps1', 'sys.ps1']) {
+      fs.writeFileSync(path.join(ACTIONS_DIR, f), fs.readFileSync(path.join(__dirname, 'actions', f), 'utf8'));
+    }
+  } catch (_) { /* segue sem */ }
+}
 const WEYLUS_DIR = path.join(TOOLS, 'weylus');
 const WEYLUS_ZIP_URL = 'https://github.com/H-M-H/Weylus/releases/download/v0.11.4/Windows.zip';
 

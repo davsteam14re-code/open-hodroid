@@ -1195,3 +1195,26 @@ Object.assign(WIDGET_RENDER, {
   },
 });
 CATALOG.push({ type: 'homeassistant', name: 'Home Assistant', icon: '🏠' });
+
+// ---------- lote 5: wordcraft ----------
+Object.assign(WIDGET_RENDER, {
+  wordcraft(box) {
+    const words = ['vidro', 'nuvem', 'pedra', 'chama', 'luzes', 'sonho', 'terra', 'vento', 'fonte', 'letra'];
+    let word = words[Math.floor(Math.random() * words.length)];
+    let revealed = 1;
+    const draw = () => {
+      box.innerHTML = `<h3>🔤 Wordcraft</h3>
+        <div class="w-center">
+          <div class="wc-word">${[...word].map((c, i) => `<span class="wc-letter ${i < revealed ? 'on' : ''}">${i < revealed ? c : '•'}</span>`).join('')}</div>
+          <div class="row">
+            <button class="glass-btn" data-t="hint">💡 Dica</button>
+            <button class="glass-btn" data-t="new">🔄 Outra</button>
+          </div>
+        </div>`;
+      box.querySelector('[data-t="hint"]').addEventListener('click', () => { revealed = Math.min(word.length, revealed + 1); draw(); });
+      box.querySelector('[data-t="new"]').addEventListener('click', () => { word = words[Math.floor(Math.random() * words.length)]; revealed = 1; draw(); });
+    };
+    draw();
+  },
+});
+CATALOG.push({ type: 'wordcraft', name: 'Wordcraft (jogo de palavras)', icon: '🔤' });

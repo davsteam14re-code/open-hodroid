@@ -483,6 +483,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 }
 .ha-item { display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 13px; }
 
+/* ---------- Wordcraft ---------- */
+.wc-word { display: flex; gap: 6px; margin: 8px 0; }
+.wc-letter {
+  width: 30px; height: 38px;
+  display: grid; place-items: center;
+  border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  font-weight: 700; font-size: 16px; text-transform: uppercase;
+  font-family: 'Orbitron', ui-monospace, monospace;
+}
+.wc-letter.on { color: var(--accent); border-color: var(--accent); text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
+
 /* ---------- Folha do catálogo ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 40;

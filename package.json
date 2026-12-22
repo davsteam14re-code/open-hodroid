@@ -4,8 +4,15 @@
   "description": "Transforma um celular Android velho em servidor caseiro, painel Stream Deck e segunda tela do PC - juntando o melhor do Homedroid, PhoneBox e Weylus.",
   "license": "AGPL-3.0-or-later",
   "main": "server/server.js",
+  "bin": "server/server.js",
   "scripts": {
     "start": "node server/server.js"
+  },
+  "pkg": {
+    "assets": [
+      "ui/**/*",
+      "server/actions/*.ps1"
+    ]
   },
   "engines": {
     "node": ">=18"
