@@ -1,0 +1,13 @@
+{
+  "name": "open-hodroid",
+  "version": "0.1.0",
+  "description": "Transforma um celular Android velho em servidor caseiro, painel Stream Deck e segunda tela do PC - juntando o melhor do Homedroid, PhoneBox e Weylus.",
+  "license": "AGPL-3.0-or-later",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

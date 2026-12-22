@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR" data-skin="homedroid-dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <title>open HoDroid</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◈</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◈</span>
+      <span>open <b>HoDroid</b></span>
+    </div>
+    <span class="pill" id="statusPill">conectando…</span>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="home" class="active">🏠 Início</button>
+    <button data-tab="files">📁 Arquivos</button>
+    <button data-tab="deck">🎛️ Painel</button>
+    <button data-tab="screen">🖥️ Tela</button>
+    <button data-tab="settings">⚙️ Ajustes</button>
+  </nav>
+
+  <main>
+    <section id="tab-home" class="tab active">
+      <div class="grid">
+        <article class="card clock-card">
+          <div class="clock" id="clock">--:--</div>
+          <div class="sub" id="clockDate"></div>
+        </article>
+        <article class="card">
+          <h3>Servidor</h3>
+          <dl class="kv">
+            <dt>Máquina</dt><dd id="stHost">…</dd>
+            <dt>Sistema</dt><dd id="stPlatform">…</dd>
+            <dt>Porta</dt><dd id="stPort">…</dd>
+            <dt>No ar há</dt><dd id="stUptime">…</dd>
+          </dl>
+        </article>
+        <article class="card">
+          <h3>Armazenamento</h3>
+          <div class="bar"><div class="bar-fill" id="diskBar"></div></div>
+          <div class="sub" id="diskText">…</div>
+        </article>
+        <article class="card quick">
+          <h3>Atalhos</h3>
+          <div class="quick-actions">
+            <button class="qbtn" data-goto="files">📁 Arquivos</button>
+            <button class="qbtn" data-goto="deck">🎛️ Painel</button>
+            <button class="qbtn" data-goto="screen">🖥️ Tela</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-files" class="tab">
+      <div class="toolbar">
+        <button class="btn ghost" id="upBtn" title="Subir pasta">⬆</button>
+        <span class="crumbs" id="crumbs">/</span>
+        <label class="btn" id="uploadBtn">
+          ⬆ Enviar
+          <input type="file" id="fileInput" hidden multiple>
+        </label>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </section>
+
+    <section id="tab-deck" class="tab">
+      <div class="toolbar">
+        <span class="sub">Toque num botão pra executar.</span>
+        <button class="btn ghost" id="editDeckBtn">✏️ Editar</button>
+      </div>
+      <div class="deck" id="deck"></div>
+      <form id="deckForm" class="card form" hidden>
+        <h3 id="deckFormTitle">Novo botão</h3>
+        <label>Ícone (emoji) <input id="deckIcon" maxlength="4" placeholder="🔘"></label>
+        <label>Rótulo <input id="deckLabel" placeholder="Meu botão"></label>
+        <label>Tipo
+          <select id="deckType">
+            <option value="url">Abrir link</option>
+            <option value="text">Copiar texto</option>
+          </select>
+        </label>
+        <label>Valor <input id="deckValue" placeholder="https://… ou texto"></label>
+        <div class="row">
+          <button type="submit" class="btn">Salvar</button>
+          <button type="button" class="btn ghost" id="deckCancel">Cancelar</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="tab-screen" class="tab">
+      <article class="card">
+        <h3>🖥️ Tela extra (Weylus)</h3>
+        <p class="sub">Use este celular como segunda tela do PC. No PC, rode o <b>Weylus</b> e abra o endereço dele abaixo.</p>
+        <label>Endereço do Weylus
+          <input id="weylusUrl" placeholder="http://192.168.0.10:1701">
+        </label>
+        <div class="row">
+          <button class="btn" id="saveWeylus">Conectar</button>
+          <button class="btn ghost" id="clearWeylus">Limpar</button>
+        </div>
+      </article>
+      <iframe id="weylusFrame" title="Weylus" hidden></iframe>
+    </section>
+
+    <section id="tab-settings" class="tab">
+      <article class="card">
+        <h3>Aparência</h3>
+        <label>Skin
+          <select id="skinSelect">
+            <option value="homedroid-dark">HoDroid escuro (padrão)</option>
+            <option value="homedroid-light">HoDroid claro</option>
+            <option value="midnight">Meia-noite</option>
+            <option value="forest">Floresta</option>
+            <option value="terminal">Terminal</option>
+          </select>
+        </label>
+      </article>
+      <article class="card">
+        <h3>Sobre</h3>
+        <p class="sub"><b>open HoDroid</b> junta o melhor de três projetos de código aberto:</p>
+        <ul class="sub">
+          <li><b>Homedroid</b> (GPL-3.0) → servidor caseiro no celular e interface</li>
+          <li><b>PhoneBox</b> (MIT) → painel / stream deck</li>
+          <li><b>Weylus</b> (AGPL-3.0) → celular como segunda tela</li>
+        </ul>
+        <p class="sub">Licença do open HoDroid: AGPL-3.0.</p>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
