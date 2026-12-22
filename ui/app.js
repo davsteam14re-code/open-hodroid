@@ -1034,6 +1034,27 @@ $('#clearWeylus').addEventListener('click', () => {
   applyWeylus('');
 });
 
+// weylus local (baixar/iniciar)
+async function refreshWeylusState() {
+  try {
+    const s = await api('/api/weylus/status');
+    $('#weylusState').textContent = s.installed ? 'Weylus pronto ✅ (' + s.exe + ')' : 'Weylus ainda não baixado';
+  } catch (_) { $('#weylusState').textContent = ''; }
+}
+$('#dlWeylus').addEventListener('click', async () => {
+  $('#weylusState').textContent = 'baixando… pode demorar um pouco';
+  try {
+    const s = await api('/api/weylus/download', { method: 'POST' });
+    $('#weylusState').textContent = 'pronto ✅ (' + (s.exe || '') + ')';
+    toast('Weylus baixado!');
+  } catch (e) { $('#weylusState').textContent = 'erro: ' + e.message; }
+});
+$('#runWeylus').addEventListener('click', async () => {
+  try { await api('/api/weylus/start', { method: 'POST' }); toast('Weylus iniciado ▶'); }
+  catch (e) { toast('Erro: ' + e.message); }
+});
+refreshWeylusState();
+
 // ---------- assistente ----------
 const chatMessages = [];
 function addMsg(text, who) {

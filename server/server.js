@@ -512,6 +512,51 @@ async function apiHA(req, res, url) {
   json(res, 405, { error: 'metodo nao suportado' });
 }
 
+const TOOLS = path.join(ROOT, 'tools');
+const WEYLUS_DIR = path.join(TOOLS, 'weylus');
+const WEYLUS_ZIP_URL = 'https://github.com/H-M-H/Weylus/releases/download/v0.11.4/Windows.zip';
+
+function findWeylusExe() {
+  try {
+    const stack = [WEYLUS_DIR];
+    while (stack.length) {
+      const d = stack.pop();
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const full = path.join(d, e.name);
+        if (e.isDirectory()) stack.push(full);
+        else if (/^weylus\.exe$/i.test(e.name)) return full;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+function apiWeylusStatus(res) {
+  const exe = findWeylusExe();
+  json(res, 200, { installed: !!exe, exe, dir: WEYLUS_DIR });
+}
+
+function apiWeylusDownload(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'use POST' });
+  fs.mkdirSync(WEYLUS_DIR, { recursive: true });
+  const zip = path.join(TOOLS, 'weylus.zip');
+  const ps = `Invoke-WebRequest -Uri '${WEYLUS_ZIP_URL}' -OutFile '${zip}'; Expand-Archive -Path '${zip}' -DestinationPath '${WEYLUS_DIR}' -Force; Remove-Item '${zip}' -Force`;
+  exec(ps, { shell: 'powershell.exe', timeout: 300000, windowsHide: true, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+    if (err) return json(res, 500, { error: 'falha no download: ' + String(stderr || err.message).slice(0, 300) });
+    const exe = findWeylusExe();
+    json(res, 200, { installed: !!exe, exe, dir: WEYLUS_DIR });
+  });
+}
+
+function apiWeylusStart(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'use POST' });
+  const exe = findWeylusExe();
+  if (!exe) return json(res, 404, { error: 'Weylus nao instalado ainda' });
+  exec(`Start-Process "${exe}"`, { shell: 'powershell.exe', windowsHide: true }, (err) => {
+    json(res, err ? 500 : 200, err ? { error: String(err) } : { ok: true });
+  });
+}
+
 // ---------- Estatico ----------
 
 function staticFile(res, pathname) {
@@ -546,6 +591,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/network') return apiNetwork(res);
     if (p === '/api/drives') return apiDrives(res);
     if (p === '/api/ha') return apiHA(req, res, url);
+    if (p === '/api/weylus/status') return apiWeylusStatus(res);
+    if (p === '/api/weylus/download') return apiWeylusDownload(req, res);
+    if (p === '/api/weylus/start') return apiWeylusStart(req, res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {
