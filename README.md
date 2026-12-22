@@ -5,7 +5,10 @@ Transforma um celular Android velho em **servidor caseiro**, **painel Stream Dec
 | Módulo | Inspirado em | O que faz |
 |---|---|---|
 | 📁 **Arquivos** | Homedroid | Servidor de arquivos: enviar, baixar, navegar e apagar pelo navegador |
-| 🎛️ **Painel** | PhoneBox | Deck de botões configuráveis (abrir links, copiar textos) |
+| 🎛️ **Deck** | PhoneBox | Painel de widgets: relógio, música, sistema, armazenamento e atalhos (link, texto, comando, teclas, mídia, programas…) |
+| ⌨️ **Terminal** | Homedroid | Executa comandos no servidor direto do navegador |
+| 📊 **Sistema** | Homedroid | CPU, memória e informações da máquina em tempo real |
+| 📝 **Notas** | Homedroid | Anotações salvas automaticamente no servidor |
 | 🖥️ **Tela** | Weylus | Conecta à tela estendida do Weylus no PC |
 | ⚙️ **Ajustes** | Homedroid | Skins/temas (escuro, claro, meia-noite, floresta, terminal) |
 

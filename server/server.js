@@ -181,28 +181,43 @@ function apiUpload(req, res, url) {
 }
 
 const DEFAULT_DECK = {
-  buttons: [
-    { icon: '🌐', label: 'Navegador', type: 'url', value: 'https://example.com' },
-    { icon: '📁', label: 'Arquivos', type: 'goto', value: 'files' },
-    { icon: '⌨️', label: 'Terminal', type: 'goto', value: 'terminal' },
-    { icon: '⏯️', label: 'Mídia', type: 'media', value: 'playpause' },
-    { icon: '🔇', label: 'Mudo', type: 'media', value: 'mute' },
-    { icon: '🔒', label: 'Bloquear', type: 'sys', value: 'lock' },
-    { icon: '📋', label: 'Copiar', type: 'text', value: 'Ola do open HoDroid!' },
-    { icon: '🧮', label: 'Calculadora', type: 'app', value: 'C:\\Windows\\System32\\calc.exe' },
+  widgets: [
+    { id: 'w-clock', type: 'clock' },
+    { id: 'w-music', type: 'music' },
+    { id: 'w-system', type: 'system' },
+    { id: 'w-storage', type: 'storage' },
+    { id: 'w-1', type: 'shortcut', action: 'goto', icon: '📁', label: 'Arquivos', value: 'files' },
+    { id: 'w-2', type: 'shortcut', action: 'goto', icon: '⌨️', label: 'Terminal', value: 'terminal' },
+    { id: 'w-3', type: 'shortcut', action: 'media', icon: '🔇', label: 'Mudo', value: 'mute' },
+    { id: 'w-4', type: 'shortcut', action: 'sys', icon: '🔒', label: 'Bloquear', value: 'lock' },
+    { id: 'w-5', type: 'shortcut', action: 'text', icon: '📋', label: 'Copiar', value: 'Ola do open HoDroid!' },
+    { id: 'w-6', type: 'shortcut', action: 'app', icon: '🧮', label: 'Calculadora', value: 'C:\\Windows\\System32\\calc.exe' },
   ],
 };
+
+function migrateDeck(raw) {
+  if (raw && Array.isArray(raw.widgets)) return raw;
+  if (raw && Array.isArray(raw.buttons)) {
+    return {
+      widgets: raw.buttons.map((b, i) => ({
+        id: 'm' + i, type: 'shortcut', action: b.type,
+        icon: b.icon, label: b.label, value: b.value,
+      })),
+    };
+  }
+  return DEFAULT_DECK;
+}
 
 async function apiDeck(req, res) {
   if (req.method === 'GET') {
     let deck = DEFAULT_DECK;
-    try { deck = JSON.parse(fs.readFileSync(DECK_FILE, 'utf8')); } catch (_) {}
+    try { deck = migrateDeck(JSON.parse(fs.readFileSync(DECK_FILE, 'utf8'))); } catch (_) {}
     return json(res, 200, deck);
   }
   if (req.method === 'POST') {
     try {
       const deck = JSON.parse(await readBody(req));
-      if (!deck || !Array.isArray(deck.buttons)) throw new Error('formato invalido');
+      if (!deck || !Array.isArray(deck.widgets)) throw new Error('formato invalido');
       fs.writeFileSync(DECK_FILE, JSON.stringify(deck, null, 2));
       json(res, 200, { ok: true });
     } catch (e) { json(res, 400, { error: String(e.message || e) }); }

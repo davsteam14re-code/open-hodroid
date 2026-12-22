@@ -1,4 +1,4 @@
-// open HoDroid - painel web (v0.2)
+// open HoDroid - painel web (v0.4)
 // Licenca: AGPL-3.0-or-later
 'use strict';
 
@@ -94,9 +94,11 @@ function tickClock() {
   const now = new Date();
   $('#clock').textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   $('#clockDate').textContent = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $$('[data-role="time"]').forEach((el) => { el.textContent = now.toLocaleTimeString('pt-BR'); });
+  $$('[data-role="date"]').forEach((el) => { el.textContent = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); });
 }
 tickClock();
-setInterval(tickClock, 10_000);
+setInterval(tickClock, 1000);
 
 // ---------- status ----------
 function uptimeText(s) {
@@ -117,6 +119,8 @@ async function refreshStatus() {
       const pct = Math.round((st.disk.used / st.disk.total) * 100);
       $('#diskBar').style.width = pct + '%';
       $('#diskText').textContent = `${humanSize(st.disk.used)} usados de ${humanSize(st.disk.total)} (${pct}%) · ${humanSize(st.disk.free)} livres`;
+      $$('[data-role="disk"]').forEach((el) => { el.style.width = pct + '%'; });
+      $$('[data-role="disktext"]').forEach((el) => { el.textContent = `${humanSize(st.disk.used)} de ${humanSize(st.disk.total)} (${pct}%)`; });
     }
   } catch (e) {
     pill.textContent = 'offline';
@@ -142,6 +146,11 @@ async function refreshSystem() {
     $('#syArch').textContent = s.arch;
     $('#syUptime').textContent = uptimeText(s.uptime);
     $('#syNode').textContent = s.node;
+    // mini widgets do deck
+    $$('[data-role="cpu"]').forEach((el) => { el.style.width = s.cpu + '%'; });
+    $$('[data-role="cpuv"]').forEach((el) => { el.textContent = s.cpu + '%'; });
+    $$('[data-role="mem"]').forEach((el) => { el.style.width = memPct + '%'; });
+    $$('[data-role="memv"]').forEach((el) => { el.textContent = memPct + '%'; });
   } catch (e) { /* servidor fora */ }
 }
 refreshSystem();
@@ -204,69 +213,27 @@ $('#fileInput').addEventListener('change', async (e) => {
 });
 loadFiles('');
 
-// ---------- painel / deck ----------
-let deck = { buttons: [] };
-let editing = false;
-let editIndex = -1;
+// ---------- deck / widgets ----------
+let deck = { widgets: [] };
+let saveTimer = null;
+let editWidgetId = null;
 
-async function loadDeck() {
-  try { deck = await api('/api/deck'); } catch (e) { deck = { buttons: [] }; }
-  renderDeck();
-}
-function renderDeck() {
-  const el = $('#deck');
-  el.innerHTML = '';
-  el.classList.toggle('editing', editing);
-  deck.buttons.forEach((b, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'deck-btn';
-    btn.innerHTML = `<span class="di">${b.icon || '🔘'}</span><span class="dl">${b.label || ''}</span>
-      <span class="edit"><button title="Editar" data-act="edit">✏️</button><button title="Apagar" data-act="del">🗑️</button></span>`;
-    btn.addEventListener('click', (e) => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'edit') return openDeckForm(i);
-      if (act === 'del') return deleteDeckButton(i);
-      if (editing) return;
-      runDeckButton(b);
-    });
-    el.appendChild(btn);
-  });
-  if (editing) {
-    const add = document.createElement('button');
-    add.className = 'deck-btn add';
-    add.innerHTML = '<span class="di">＋</span><span class="dl">Novo botão</span>';
-    add.addEventListener('click', () => openDeckForm(-1));
-    el.appendChild(add);
-  }
-}
-async function runDeckButton(b) {
-  if (b.type === 'url') return window.open(b.value, '_blank');
-  if (b.type === 'text') {
-    try { await navigator.clipboard.writeText(b.value); toast('Copiado: ' + b.value); }
-    catch (_) { toast('Não consegui copiar 😕'); }
-    return;
-  }
-  if (b.type === 'goto') return go(b.value);
-  // acoes executadas pelo servidor
-  toast('Executando…', 1200);
-  try {
-    const r = await api('/api/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: b.type, value: b.value }),
-    });
-    const out = (r.stdout || '').trim();
-    if (r.code !== 0 || r.stderr) toast('Erro: ' + ((r.stderr || out).slice(0, 80) || 'falhou'), 3200);
-    else toast(out ? 'OK: ' + out.slice(0, 60) : 'Feito ✅');
-  } catch (e) { toast('Erro: ' + e.message, 3200); }
-}
-$('#editDeckBtn').addEventListener('click', () => {
-  editing = !editing;
-  $('#editDeckBtn').textContent = editing ? '✔ Pronto' : '✏️ Editar';
-  $('#deckForm').hidden = true;
-  renderDeck();
-});
-const DECK_PLACEHOLDERS = {
+const CATALOG = [
+  { type: 'clock', name: 'Relógio', icon: '🕐' },
+  { type: 'music', name: 'Música', icon: '🎵' },
+  { type: 'system', name: 'Sistema (CPU/RAM)', icon: '📊' },
+  { type: 'storage', name: 'Armazenamento', icon: '💾' },
+  { type: 'shortcut', action: 'url', name: 'Atalho: abrir link', icon: '🌐' },
+  { type: 'shortcut', action: 'text', name: 'Atalho: copiar texto', icon: '📋' },
+  { type: 'shortcut', action: 'goto', name: 'Atalho: ir para aba', icon: '🧭' },
+  { type: 'shortcut', action: 'cmd', name: 'Atalho: rodar comando', icon: '⌨️' },
+  { type: 'shortcut', action: 'app', name: 'Atalho: abrir programa', icon: '🚀' },
+  { type: 'shortcut', action: 'keys', name: 'Atalho: pressionar teclas', icon: '⌨️' },
+  { type: 'shortcut', action: 'media', name: 'Atalho: mídia', icon: '🎵' },
+  { type: 'shortcut', action: 'sys', name: 'Atalho: sistema', icon: '🔒' },
+];
+
+const WF_PLACEHOLDERS = {
   url: 'https://exemplo.com',
   text: 'Texto que será copiado',
   goto: 'files | deck | terminal | system | notes | screen | settings',
@@ -276,53 +243,212 @@ const DECK_PLACEHOLDERS = {
   media: 'playpause | next | prev | stop | mute | volup | voldown',
   sys: 'lock | sleep',
 };
-function updateDeckPlaceholder() {
-  const t = $('#deckType').value;
-  $('#deckValue').placeholder = DECK_PLACEHOLDERS[t] || '';
+
+const DEFAULT_VALUES = {
+  url: 'https://example.com',
+  text: 'Ola!',
+  goto: 'home',
+  cmd: 'echo ola',
+  app: 'C:\\Windows\\System32\\notepad.exe',
+  keys: 'ctrl+s',
+  media: 'playpause',
+  sys: 'lock',
+};
+
+function uid() { return 'w' + Math.random().toString(36).slice(2, 9); }
+
+async function loadDeck() {
+  try { deck = await api('/api/deck'); } catch (e) { deck = { widgets: [] }; }
+  if (!Array.isArray(deck.widgets)) deck.widgets = [];
+  renderWidgets();
 }
-$('#deckType').addEventListener('change', updateDeckPlaceholder);
-function openDeckForm(i) {
-  editIndex = i;
-  const f = $('#deckForm');
-  f.hidden = false;
-  $('#deckFormTitle').textContent = i >= 0 ? 'Editar botão' : 'Novo botão';
-  const b = i >= 0 ? deck.buttons[i] : { icon: '', label: '', type: 'url', value: '' };
-  $('#deckIcon').value = b.icon || '';
-  $('#deckLabel').value = b.label || '';
-  $('#deckType').value = b.type || 'url';
-  $('#deckValue').value = b.value || '';
-  updateDeckPlaceholder();
+function saveDeck() {
+  $('#deckState').textContent = 'salvando…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await api('/api/deck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(deck),
+      });
+      $('#deckState').textContent = 'salvo';
+    } catch (e) {
+      $('#deckState').textContent = 'erro';
+      toast('Erro ao salvar: ' + e.message);
+    }
+  }, 500);
 }
-$('#deckCancel').addEventListener('click', () => { $('#deckForm').hidden = true; });
-$('#deckForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const b = {
-    icon: $('#deckIcon').value.trim() || '🔘',
-    label: $('#deckLabel').value.trim(),
-    type: $('#deckType').value,
-    value: $('#deckValue').value.trim(),
-  };
-  if (editIndex >= 0) deck.buttons[editIndex] = b;
-  else deck.buttons.push(b);
-  await saveDeck();
-  $('#deckForm').hidden = true;
-  renderDeck();
-});
-async function deleteDeckButton(i) {
-  deck.buttons.splice(i, 1);
-  await saveDeck();
-  renderDeck();
+
+// executa acoes no servidor
+async function runAction(type, value) {
+  const r = await api('/api/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type, value }),
+  });
+  if (r.code !== 0 || r.stderr) throw new Error((r.stderr || '').trim() || 'falhou');
+  return r;
 }
-async function saveDeck() {
+
+async function runWidgetShortcut(w) {
+  const a = w.action, v = w.value || '';
+  if (a === 'url') return window.open(v, '_blank');
+  if (a === 'text') {
+    try { await navigator.clipboard.writeText(v); toast('Copiado: ' + v); }
+    catch (_) { toast('Não consegui copiar 😕'); }
+    return;
+  }
+  if (a === 'goto') return go(v);
+  toast('Executando…', 1200);
   try {
-    await api('/api/deck', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(deck),
-    });
-    toast('Painel salvo');
-  } catch (e) { toast('Erro ao salvar: ' + e.message); }
+    const r = await runAction(a, v);
+    const out = (r.stdout || '').trim();
+    toast(out ? 'OK: ' + out.slice(0, 60) : 'Feito ✅');
+  } catch (e) { toast('Erro: ' + e.message, 3200); }
 }
+
+const WIDGET_RENDER = {
+  clock(box) {
+    box.innerHTML = `<div class="w-clock">
+      <div class="w-time" data-role="time">--:--:--</div>
+      <div class="w-date" data-role="date"></div>
+    </div>`;
+    tickClock();
+  },
+  music(box) {
+    box.innerHTML = `<h3>🎵 Música</h3>
+      <div class="music-row">
+        <button class="glass-btn" data-media="prev" title="Anterior">⏮️</button>
+        <button class="glass-btn big" data-media="playpause" title="Play/Pause">⏯️</button>
+        <button class="glass-btn" data-media="next" title="Próxima">⏭️</button>
+        <button class="glass-btn" data-media="mute" title="Mudo">🔇</button>
+        <button class="glass-btn" data-media="voldown" title="Volume -">🔉</button>
+        <button class="glass-btn" data-media="volup" title="Volume +">🔊</button>
+      </div>`;
+    box.querySelectorAll('[data-media]').forEach((b) => b.addEventListener('click', async () => {
+      try { await runAction('media', b.dataset.media); toast('Feito ✅', 1200); }
+      catch (e) { toast('Erro: ' + e.message, 3000); }
+    }));
+  },
+  system(box) {
+    box.innerHTML = `<h3>📊 Sistema</h3>
+      <div class="w-line"><span>CPU</span><div class="bar"><div class="bar-fill" data-role="cpu"></div></div><span class="vod" data-role="cpuv">–</span></div>
+      <div class="w-line"><span>RAM</span><div class="bar"><div class="bar-fill" data-role="mem"></div></div><span class="vod" data-role="memv">–</span></div>`;
+    refreshSystem();
+  },
+  storage(box) {
+    box.innerHTML = `<h3>💾 Armazenamento</h3>
+      <div class="bar"><div class="bar-fill" data-role="disk"></div></div>
+      <div class="sub" data-role="disktext">…</div>`;
+    refreshStatus();
+  },
+  shortcut(box, w) {
+    const btn = document.createElement('button');
+    btn.className = 'glass-btn shortcut';
+    btn.innerHTML = `<span class="di">${w.icon || '🔘'}</span><span class="dl">${w.label || w.action}</span>`;
+    btn.addEventListener('click', () => runWidgetShortcut(w));
+    box.appendChild(btn);
+  },
+};
+
+function renderWidgets() {
+  const el = $('#widgets');
+  el.innerHTML = '';
+  for (const w of deck.widgets) {
+    const card = document.createElement('article');
+    card.className = 'card widget widget-' + w.type;
+    const tools = document.createElement('div');
+    tools.className = 'widget-tools';
+    tools.innerHTML = (w.type === 'shortcut' ? '<button data-t="edit" title="Editar">✏️</button>' : '') +
+      '<button data-t="del" title="Remover">✕</button>';
+    tools.addEventListener('click', (e) => {
+      const t = e.target.dataset.t;
+      if (t === 'edit') openWidgetForm(w.id);
+      if (t === 'del') {
+        deck.widgets = deck.widgets.filter((x) => x.id !== w.id);
+        saveDeck();
+        renderWidgets();
+      }
+    });
+    const box = document.createElement('div');
+    box.className = 'widget-body';
+    (WIDGET_RENDER[w.type] || ((b) => { b.textContent = 'Widget desconhecido: ' + w.type; }))(box, w);
+    card.append(tools, box);
+    el.appendChild(card);
+  }
+  if (!deck.widgets.length) {
+    el.innerHTML = '<p class="sub">Nenhum widget ainda. Toque em “＋ Adicionar”.</p>';
+  }
+}
+
+// catálogo
+$('#addWidgetBtn').addEventListener('click', () => {
+  const list = $('#catalog');
+  list.innerHTML = '';
+  for (const entry of CATALOG) {
+    const b = document.createElement('button');
+    b.className = 'glass-btn catalog-item';
+    b.innerHTML = `<span class="ci">${entry.icon}</span><span>${entry.name}</span>`;
+    b.addEventListener('click', () => {
+      addWidget(entry);
+      $('#catalogSheet').hidden = true;
+    });
+    list.appendChild(b);
+  }
+  $('#catalogSheet').hidden = false;
+});
+$('#closeCatalog').addEventListener('click', () => { $('#catalogSheet').hidden = true; });
+$('#catalogSheet').addEventListener('click', (e) => {
+  if (e.target.id === 'catalogSheet') $('#catalogSheet').hidden = true;
+});
+
+function addWidget(entry) {
+  const w = { id: uid(), type: entry.type };
+  if (entry.type === 'shortcut') {
+    w.action = entry.action;
+    w.icon = entry.icon;
+    w.label = entry.name.replace('Atalho: ', '');
+    w.value = DEFAULT_VALUES[entry.action] || '';
+  }
+  deck.widgets.push(w);
+  saveDeck();
+  renderWidgets();
+  toast('Widget adicionado ✅');
+  if (w.type === 'shortcut') openWidgetForm(w.id);
+}
+
+// formulário do atalho
+function updateWfPlaceholder() {
+  $('#wfValue').placeholder = WF_PLACEHOLDERS[$('#wfAction').value] || '';
+}
+$('#wfAction').addEventListener('change', updateWfPlaceholder);
+function openWidgetForm(id) {
+  const w = deck.widgets.find((x) => x.id === id);
+  if (!w) return;
+  editWidgetId = id;
+  $('#widgetForm').hidden = false;
+  $('#wfIcon').value = w.icon || '';
+  $('#wfLabel').value = w.label || '';
+  $('#wfAction').value = w.action || 'url';
+  $('#wfValue').value = w.value || '';
+  updateWfPlaceholder();
+}
+$('#wfCancel').addEventListener('click', () => { $('#widgetForm').hidden = true; });
+$('#widgetForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const w = deck.widgets.find((x) => x.id === editWidgetId);
+  if (!w) return;
+  w.icon = $('#wfIcon').value.trim() || '🔘';
+  w.label = $('#wfLabel').value.trim();
+  w.action = $('#wfAction').value;
+  w.value = $('#wfValue').value.trim();
+  saveDeck();
+  renderWidgets();
+  $('#widgetForm').hidden = true;
+  toast('Atalho salvo');
+});
+
 loadDeck();
 
 // ---------- terminal ----------

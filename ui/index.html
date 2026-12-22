@@ -43,7 +43,7 @@
           <h3>Atalhos</h3>
           <div class="quick-actions">
             <button class="qbtn" data-goto="files">📁 Arquivos</button>
-            <button class="qbtn" data-goto="deck">🎛️ Painel</button>
+            <button class="qbtn" data-goto="deck">🎛️ Deck</button>
             <button class="qbtn" data-goto="terminal">⌨️ Terminal</button>
             <button class="qbtn" data-goto="system">📊 Sistema</button>
             <button class="qbtn" data-goto="notes">📝 Notas</button>
@@ -67,19 +67,20 @@
       <div class="file-list" id="fileList"></div>
     </section>
 
-    <!-- PAINEL / DECK -->
+    <!-- DECK / WIDGETS -->
     <section id="tab-deck" class="tab">
       <div class="toolbar">
-        <span class="sub">Toque num botão pra executar.</span>
-        <button class="btn ghost" id="editDeckBtn">✏️ Editar</button>
+        <span class="sub">Seu painel de widgets.</span>
+        <span class="pill" id="deckState">salvo</span>
+        <button class="btn" id="addWidgetBtn">＋ Adicionar</button>
       </div>
-      <div class="deck" id="deck"></div>
-      <form id="deckForm" class="card form" hidden>
-        <h3 id="deckFormTitle">Novo botão</h3>
-        <label>Ícone (emoji) <input id="deckIcon" maxlength="4" placeholder="🔘"></label>
-        <label>Rótulo <input id="deckLabel" placeholder="Meu botão"></label>
-        <label>Tipo
-          <select id="deckType">
+      <div class="widgets" id="widgets"></div>
+      <form id="widgetForm" class="card form" hidden>
+        <h3 id="widgetFormTitle">Editar atalho</h3>
+        <label>Ícone (emoji) <input id="wfIcon" maxlength="4" placeholder="🔘"></label>
+        <label>Rótulo <input id="wfLabel" placeholder="Meu botão"></label>
+        <label>Ação
+          <select id="wfAction">
             <option value="url">Abrir link</option>
             <option value="text">Copiar texto</option>
             <option value="goto">Ir para aba</option>
@@ -90,10 +91,10 @@
             <option value="sys">Sistema (bloquear, dormir)</option>
           </select>
         </label>
-        <label>Valor <input id="deckValue" placeholder="https://…"></label>
+        <label>Valor <input id="wfValue" placeholder="https://…"></label>
         <div class="row">
           <button type="submit" class="btn">Salvar</button>
-          <button type="button" class="btn ghost" id="deckCancel">Cancelar</button>
+          <button type="button" class="btn ghost" id="wfCancel">Cancelar</button>
         </div>
       </form>
     </section>
@@ -201,13 +202,23 @@ Digite um comando abaixo e toque em Executar.
   <nav class="tabs" id="tabs">
     <button data-tab="home" class="active"><span class="ti">🏠</span>Início</button>
     <button data-tab="files"><span class="ti">📁</span>Arquivos</button>
-    <button data-tab="deck"><span class="ti">🎛️</span>Painel</button>
+    <button data-tab="deck"><span class="ti">🎛️</span>Deck</button>
     <button data-tab="terminal"><span class="ti">⌨️</span>Terminal</button>
     <button data-tab="system"><span class="ti">📊</span>Sistema</button>
     <button data-tab="notes"><span class="ti">📝</span>Notas</button>
     <button data-tab="screen"><span class="ti">🖥️</span>Tela</button>
     <button data-tab="settings"><span class="ti">⚙️</span>Ajustes</button>
   </nav>
+
+  <div class="sheet" id="catalogSheet" hidden>
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <h3>Adicionar widget</h3>
+        <button class="x" id="closeCatalog">✕</button>
+      </div>
+      <div class="catalog" id="catalog"></div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" hidden></div>
   <script src="app.js"></script>
