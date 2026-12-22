@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR" data-skin="homedroid-dark">
+<html lang="pt-BR" data-skin="openhobroid-red">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101114">
+  <meta name="theme-color" content="#120306">
   <title>open HoDroid</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◈</text></svg>">
   <link rel="stylesheet" href="style.css">
@@ -17,15 +17,8 @@
     <span class="pill" id="statusPill">conectando…</span>
   </header>
 
-  <nav class="tabs" id="tabs">
-    <button data-tab="home" class="active">🏠 Início</button>
-    <button data-tab="files">📁 Arquivos</button>
-    <button data-tab="deck">🎛️ Painel</button>
-    <button data-tab="screen">🖥️ Tela</button>
-    <button data-tab="settings">⚙️ Ajustes</button>
-  </nav>
-
   <main>
+    <!-- INICIO -->
     <section id="tab-home" class="tab active">
       <div class="grid">
         <article class="card clock-card">
@@ -51,12 +44,14 @@
           <div class="quick-actions">
             <button class="qbtn" data-goto="files">📁 Arquivos</button>
             <button class="qbtn" data-goto="deck">🎛️ Painel</button>
+            <button class="qbtn" data-goto="terminal">⌨️ Terminal</button>
             <button class="qbtn" data-goto="screen">🖥️ Tela</button>
           </div>
         </article>
       </div>
     </section>
 
+    <!-- ARQUIVOS -->
     <section id="tab-files" class="tab">
       <div class="toolbar">
         <button class="btn ghost" id="upBtn" title="Subir pasta">⬆</button>
@@ -69,6 +64,7 @@
       <div class="file-list" id="fileList"></div>
     </section>
 
+    <!-- PAINEL / DECK -->
     <section id="tab-deck" class="tab">
       <div class="toolbar">
         <span class="sub">Toque num botão pra executar.</span>
@@ -93,6 +89,59 @@
       </form>
     </section>
 
+    <!-- TERMINAL -->
+    <section id="tab-terminal" class="tab">
+      <div class="toolbar">
+        <span class="sub">Comandos rodam no servidor (este PC/celular).</span>
+        <button class="btn ghost" id="clearTerm">🗑 Limpar</button>
+      </div>
+      <pre class="term" id="termOut">open HoDroid terminal v0.2
+Digite um comando abaixo e toque em Executar.
+</pre>
+      <form class="term-form" id="termForm">
+        <span class="prompt">$</span>
+        <input id="termInput" placeholder="ex.: node --version" autocomplete="off">
+        <button class="btn" type="submit">Executar</button>
+      </form>
+    </section>
+
+    <!-- SISTEMA -->
+    <section id="tab-system" class="tab">
+      <div class="grid">
+        <article class="card">
+          <h3>CPU</h3>
+          <div class="meter"><span id="cpuPct">–%</span></div>
+          <div class="bar"><div class="bar-fill" id="cpuBar"></div></div>
+          <div class="sub" id="cpuSub">…</div>
+        </article>
+        <article class="card">
+          <h3>Memória</h3>
+          <div class="bar"><div class="bar-fill" id="memBar"></div></div>
+          <div class="sub" id="memText">…</div>
+        </article>
+        <article class="card">
+          <h3>Sistema</h3>
+          <dl class="kv">
+            <dt>Host</dt><dd id="syHost">…</dd>
+            <dt>Plataforma</dt><dd id="syPlatform">…</dd>
+            <dt>Arquitetura</dt><dd id="syArch">…</dd>
+            <dt>Ligado há</dt><dd id="syUptime">…</dd>
+            <dt>Node</dt><dd id="syNode">…</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- NOTAS -->
+    <section id="tab-notes" class="tab">
+      <div class="toolbar">
+        <span class="sub">Salva automaticamente no servidor.</span>
+        <span class="pill" id="notesState">salvo</span>
+      </div>
+      <textarea id="notesArea" class="notes" placeholder="Escreva aqui suas anotações…"></textarea>
+    </section>
+
+    <!-- TELA -->
     <section id="tab-screen" class="tab">
       <article class="card">
         <h3>🖥️ Tela extra (Weylus)</h3>
@@ -108,17 +157,23 @@
       <iframe id="weylusFrame" title="Weylus" hidden></iframe>
     </section>
 
+    <!-- AJUSTES -->
     <section id="tab-settings" class="tab">
       <article class="card">
         <h3>Aparência</h3>
         <label>Skin
           <select id="skinSelect">
-            <option value="homedroid-dark">HoDroid escuro (padrão)</option>
+            <option value="openhobroid-red">HoDroid vermelho (padrão)</option>
+            <option value="homedroid-dark">HoDroid escuro</option>
             <option value="homedroid-light">HoDroid claro</option>
             <option value="midnight">Meia-noite</option>
             <option value="forest">Floresta</option>
             <option value="terminal">Terminal</option>
           </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="glassToggle" checked>
+          Efeito vidro (transparência)
         </label>
       </article>
       <article class="card">
@@ -133,6 +188,17 @@
       </article>
     </section>
   </main>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="home" class="active"><span class="ti">🏠</span>Início</button>
+    <button data-tab="files"><span class="ti">📁</span>Arquivos</button>
+    <button data-tab="deck"><span class="ti">🎛️</span>Painel</button>
+    <button data-tab="terminal"><span class="ti">⌨️</span>Terminal</button>
+    <button data-tab="system"><span class="ti">📊</span>Sistema</button>
+    <button data-tab="notes"><span class="ti">📝</span>Notas</button>
+    <button data-tab="screen"><span class="ti">🖥️</span>Tela</button>
+    <button data-tab="settings"><span class="ti">⚙️</span>Ajustes</button>
+  </nav>
 
   <div class="toast" id="toast" hidden></div>
   <script src="app.js"></script>

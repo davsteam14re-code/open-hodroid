@@ -9,12 +9,14 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { exec } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const UI = path.join(ROOT, 'ui');
 const STORAGE = path.join(ROOT, 'storage');
 const DATA = path.join(ROOT, 'data');
 const DECK_FILE = path.join(DATA, 'deck.json');
+const NOTES_FILE = path.join(DATA, 'notes.json');
 const PORT = Number(process.env.PORT || 8780);
 const HOST = process.env.HOST || '127.0.0.1';
 
@@ -60,6 +62,18 @@ function json(res, code, obj) {
   send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8');
 }
 
+function readBody(req, limit = 1e6) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (c) => {
+      body += c;
+      if (body.length > limit) { req.destroy(); reject(new Error('corpo grande demais')); }
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
 function humanSize(n) {
   if (n < 1024) return n + ' B';
   const units = ['KB', 'MB', 'GB', 'TB'];
@@ -86,6 +100,31 @@ function apiStatus(res) {
     port: PORT,
     storage: STORAGE,
     disk,
+  });
+}
+
+let lastCpu = os.cpus();
+function apiSysinfo(res) {
+  const now = os.cpus();
+  let idle = 0, total = 0;
+  now.forEach((c, i) => {
+    const p = lastCpu[i];
+    if (!p) return;
+    const n = c.times, o = p.times;
+    idle += n.idle - o.idle;
+    total += (n.user + n.nice + n.sys + n.irq + n.idle) - (o.user + o.nice + o.sys + o.irq + o.idle);
+  });
+  lastCpu = now;
+  json(res, 200, {
+    cpu: total ? Math.round(100 * (1 - idle / total)) : 0,
+    cores: os.cpus().length,
+    arch: os.arch(),
+    memTotal: os.totalmem(),
+    memFree: os.freemem(),
+    uptime: Math.floor(os.uptime()),
+    host: os.hostname(),
+    platform: os.platform() + ' ' + os.release(),
+    node: process.version,
   });
 }
 
@@ -130,8 +169,7 @@ function apiDelete(res, url) {
 function apiUpload(req, res, url) {
   const name = url.searchParams.get('name');
   if (!name) return json(res, 400, { error: 'nome obrigatorio' });
-  const dirRel = url.searchParams.get('path') || '';
-  const dir = safeJoin(STORAGE, dirRel);
+  const dir = safeJoin(STORAGE, url.searchParams.get('path') || '');
   if (!dir) return json(res, 400, { error: 'caminho invalido' });
   fs.mkdirSync(dir, { recursive: true });
   const dest = safeJoin(dir, path.basename(name));
@@ -150,32 +188,59 @@ const DEFAULT_DECK = {
   ],
 };
 
-function apiDeck(req, res) {
+async function apiDeck(req, res) {
   if (req.method === 'GET') {
     let deck = DEFAULT_DECK;
     try { deck = JSON.parse(fs.readFileSync(DECK_FILE, 'utf8')); } catch (_) {}
     return json(res, 200, deck);
   }
   if (req.method === 'POST') {
-    let body = '';
-    req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
-    req.on('end', () => {
-      try {
-        const deck = JSON.parse(body);
-        if (!deck || !Array.isArray(deck.buttons)) throw new Error('formato invalido');
-        fs.writeFileSync(DECK_FILE, JSON.stringify(deck, null, 2));
-        json(res, 200, { ok: true });
-      } catch (e) { json(res, 400, { error: String(e.message || e) }); }
-    });
+    try {
+      const deck = JSON.parse(await readBody(req));
+      if (!deck || !Array.isArray(deck.buttons)) throw new Error('formato invalido');
+      fs.writeFileSync(DECK_FILE, JSON.stringify(deck, null, 2));
+      json(res, 200, { ok: true });
+    } catch (e) { json(res, 400, { error: String(e.message || e) }); }
     return;
   }
   json(res, 405, { error: 'metodo nao suportado' });
 }
 
+async function apiNotes(req, res) {
+  if (req.method === 'GET') {
+    let notes = { text: '' };
+    try { notes = JSON.parse(fs.readFileSync(NOTES_FILE, 'utf8')); } catch (_) {}
+    return json(res, 200, notes);
+  }
+  if (req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req));
+      const text = String(body.text ?? '');
+      fs.writeFileSync(NOTES_FILE, JSON.stringify({ text }, null, 2));
+      return json(res, 200, { ok: true });
+    } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+  }
+  json(res, 405, { error: 'metodo nao suportado' });
+}
+
+async function apiExec(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'use POST' });
+  let cmd = '';
+  try { cmd = String(JSON.parse(await readBody(req, 1e5)).cmd || ''); } catch (_) {}
+  if (!cmd.trim()) return json(res, 400, { error: 'comando vazio' });
+  exec(cmd, { timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+    json(res, 200, {
+      code: err ? (typeof err.code === 'number' ? err.code : 1) : 0,
+      stdout: String(stdout || ''),
+      stderr: String(stderr || ''),
+    });
+  });
+}
+
 // ---------- Estatico ----------
 
 function staticFile(res, pathname) {
-  let rel = pathname === '/' ? '/index.html' : pathname;
+  const rel = pathname === '/' ? '/index.html' : pathname;
   const file = safeJoin(UI, rel);
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return send(res, 404, '404 - nao encontrado');
@@ -186,16 +251,19 @@ function staticFile(res, pathname) {
 
 // ---------- Servidor ----------
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   try {
     if (p === '/api/status') return apiStatus(res);
+    if (p === '/api/sysinfo') return apiSysinfo(res);
     if (p === '/api/files') return apiFiles(res, url);
     if (p === '/api/file' && req.method === 'GET') return apiDownload(res, url);
     if (p === '/api/file' && req.method === 'DELETE') return apiDelete(res, url);
     if (p === '/api/upload' && req.method === 'POST') return apiUpload(req, res, url);
     if (p === '/api/deck') return apiDeck(req, res);
+    if (p === '/api/notes') return apiNotes(req, res);
+    if (p === '/api/exec') return apiExec(req, res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {

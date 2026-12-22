@@ -1,4 +1,4 @@
-// open HoDroid - painel web
+// open HoDroid - painel web (v0.2)
 // Licenca: AGPL-3.0-or-later
 'use strict';
 
@@ -52,14 +52,22 @@ function iconFor(name, dir) {
 }
 
 // ---------- tema ----------
-const SKIN_KEY = 'openhobroid.skin';
+const SKIN_KEY = 'openhobroid.skin.v2';
+const GLASS_KEY = 'openhobroid.glass';
 function applySkin(skin) {
   document.documentElement.dataset.skin = skin;
   $('#skinSelect').value = skin;
   localStorage.setItem(SKIN_KEY, skin);
 }
-applySkin(localStorage.getItem(SKIN_KEY) || 'homedroid-dark');
+function applyGlass(on) {
+  document.documentElement.dataset.glass = on ? 'on' : 'off';
+  $('#glassToggle').checked = on;
+  localStorage.setItem(GLASS_KEY, on ? '1' : '0');
+}
+applySkin(localStorage.getItem(SKIN_KEY) || 'openhobroid-red');
+applyGlass(localStorage.getItem(GLASS_KEY) !== '0');
 $('#skinSelect').addEventListener('change', (e) => applySkin(e.target.value));
+$('#glassToggle').addEventListener('change', (e) => applyGlass(e.target.checked));
 
 // ---------- navegação ----------
 function go(tab) {
@@ -117,6 +125,27 @@ async function refreshStatus() {
 }
 refreshStatus();
 setInterval(refreshStatus, 30_000);
+
+// ---------- sistema ----------
+async function refreshSystem() {
+  try {
+    const s = await api('/api/sysinfo');
+    $('#cpuPct').textContent = s.cpu + '%';
+    $('#cpuBar').style.width = s.cpu + '%';
+    $('#cpuSub').textContent = `${s.cores} núcleos · ${s.arch}`;
+    const memUsed = s.memTotal - s.memFree;
+    const memPct = Math.round((memUsed / s.memTotal) * 100);
+    $('#memBar').style.width = memPct + '%';
+    $('#memText').textContent = `${humanSize(memUsed)} de ${humanSize(s.memTotal)} (${memPct}%) · ${humanSize(s.memFree)} livres`;
+    $('#syHost').textContent = s.host;
+    $('#syPlatform').textContent = s.platform;
+    $('#syArch').textContent = s.arch;
+    $('#syUptime').textContent = uptimeText(s.uptime);
+    $('#syNode').textContent = s.node;
+  } catch (e) { /* servidor fora */ }
+}
+refreshSystem();
+setInterval(refreshSystem, 4000);
 
 // ---------- arquivos ----------
 let cwd = '';
@@ -266,6 +295,83 @@ async function saveDeck() {
   } catch (e) { toast('Erro ao salvar: ' + e.message); }
 }
 loadDeck();
+
+// ---------- terminal ----------
+const termOut = $('#termOut');
+const history = [];
+let histIdx = -1;
+
+function termAppend(text, cls) {
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = text;
+  termOut.appendChild(span);
+  termOut.scrollTop = termOut.scrollHeight;
+}
+
+$('#termForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('#termInput');
+  const cmd = input.value.trim();
+  if (!cmd) return;
+  history.push(cmd);
+  histIdx = history.length;
+  input.value = '';
+  termAppend('\n$ ' + cmd + '\n', 'cmd');
+  try {
+    const r = await api('/api/exec', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd }),
+    });
+    if (r.stdout) termAppend(r.stdout.replace(/\s+$/, '') + '\n');
+    if (r.stderr) termAppend(r.stderr.replace(/\s+$/, '') + '\n', 'err');
+    if (r.code !== 0) termAppend('[saiu com código ' + r.code + ']\n', 'err');
+  } catch (err) {
+    termAppend('[erro: ' + err.message + ']\n', 'err');
+  }
+});
+
+$('#termInput').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp' && histIdx > 0) {
+    histIdx--;
+    $('#termInput').value = history[histIdx] || '';
+    e.preventDefault();
+  } else if (e.key === 'ArrowDown') {
+    histIdx = Math.min(history.length, histIdx + 1);
+    $('#termInput').value = history[histIdx] || '';
+    e.preventDefault();
+  }
+});
+
+$('#clearTerm').addEventListener('click', () => { termOut.textContent = ''; });
+
+// ---------- notas ----------
+const notesArea = $('#notesArea');
+let notesTimer = null;
+async function loadNotes() {
+  try {
+    const n = await api('/api/notes');
+    notesArea.value = n.text || '';
+  } catch (_) { /* servidor fora */ }
+}
+notesArea.addEventListener('input', () => {
+  $('#notesState').textContent = 'salvando…';
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(async () => {
+    try {
+      await api('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: notesArea.value }),
+      });
+      $('#notesState').textContent = 'salvo';
+    } catch (e) {
+      $('#notesState').textContent = 'erro: ' + e.message;
+    }
+  }, 700);
+});
+loadNotes();
 
 // ---------- tela (Weylus) ----------
 const WEYLUS_KEY = 'openhobroid.weylus';
