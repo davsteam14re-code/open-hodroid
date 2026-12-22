@@ -387,7 +387,19 @@ function wordClock(now) {
 
 Object.assign(WIDGET_RENDER, {
   analog(box) {
-    box.innerHTML = `<h3>🕐 Relógio</h3><div class="analog">
+    let ticks = '';
+    for (let i = 0; i < 60; i++) {
+      const a = (i * 6 * Math.PI) / 180;
+      const x = 50 + 46 * Math.sin(a), y = 50 - 46 * Math.cos(a);
+      ticks += `<span class="tick${i % 5 === 0 ? ' major' : ''}" style="left:${x}%;top:${y}%;transform:translate(-50%,-50%) rotate(${i * 6}deg)"></span>`;
+    }
+    let nums = '';
+    for (let n = 1; n <= 12; n++) {
+      const a = (n * 30 * Math.PI) / 180;
+      const x = 50 + 36 * Math.sin(a), y = 50 - 36 * Math.cos(a);
+      nums += `<span class="num" style="left:${x}%;top:${y}%">${n}</span>`;
+    }
+    box.innerHTML = `<h3>🕐 Relógio</h3><div class="analog">${ticks}${nums}
       <div class="hand hour" data-role="hand-h"></div>
       <div class="hand min" data-role="hand-m"></div>
       <div class="hand sec" data-role="hand-s"></div>

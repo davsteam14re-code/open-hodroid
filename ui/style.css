@@ -352,9 +352,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 
 /* ---------- Widgets extras (lote 1) ---------- */
 .analog {
-  position: relative; width: 120px; height: 120px; margin: 8px auto;
+  position: relative; width: 130px; height: 130px; margin: 10px auto;
   border-radius: 50%; border: 2px solid var(--line);
   background: radial-gradient(circle at 50% 40%, var(--surface-2), transparent 70%);
+}
+.analog .tick { position: absolute; width: 2px; height: 5px; border-radius: 2px; background: var(--line-2); opacity: .7; }
+.analog .tick.major { width: 3px; height: 10px; background: var(--text-2); opacity: 1; }
+.analog .num {
+  position: absolute; transform: translate(-50%, -50%);
+  font-size: 11px; font-weight: 700; color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 .hand { position: absolute; left: 50%; bottom: 50%; transform-origin: bottom center; border-radius: 4px; background: var(--text); }
 .hand.hour { width: 5px; height: 30px; margin-left: -2.5px; }
