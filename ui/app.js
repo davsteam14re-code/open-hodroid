@@ -151,6 +151,12 @@ async function refreshSystem() {
     $$('[data-role="cpuv"]').forEach((el) => { el.textContent = s.cpu + '%'; });
     $$('[data-role="mem"]').forEach((el) => { el.style.width = memPct + '%'; });
     $$('[data-role="memv"]').forEach((el) => { el.textContent = memPct + '%'; });
+    window.cpuHistory = window.cpuHistory || [];
+    window.cpuHistory.push(s.cpu);
+    if (window.cpuHistory.length > 60) window.cpuHistory.shift();
+    drawCpuCharts();
+    $$('[data-role="gauge-cpu"]').forEach((el) => { el.style.strokeDasharray = `${(s.cpu / 100) * 157} 157`; });
+    $$('[data-role="gauge-v"]').forEach((el) => { el.textContent = s.cpu + '%'; });
   } catch (e) { /* servidor fora */ }
 }
 refreshSystem();
@@ -630,6 +636,185 @@ function extraTick() {
 }
 extraTick();
 setInterval(extraTick, 1000);
+
+// ---------- lote 2: mais widgets ----------
+Object.assign(WIDGET_RENDER, {
+  numpad(box) {
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '⏎'];
+    box.innerHTML = `<h3>🔢 Numpad</h3><div class="numpad">${keys.map((k) => `<button class="glass-btn" data-k="${k}">${k}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.k;
+      const value = k === '⌫' ? 'backspace' : k === '⏎' ? 'enter' : k;
+      try { await runAction('keys', value); } catch (e) { toast('Erro: ' + e.message); }
+    }));
+  },
+  snippets(box) {
+    const snips = ['Bom dia! ☀️', 'Obrigado! 🙏', 'Já vejo e te respondo.', 'Depois te chamo.'];
+    box.innerHTML = `<h3>✂️ Trechos</h3><div class="w-list">${snips.map((s) => `<button class="glass-btn snip" data-s="${s}">${s}</button>`).join('')}</div>`;
+    box.querySelectorAll('.snip').forEach((b) => b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.s); toast('Copiado ✅'); } catch (_) { toast('Não deu pra copiar 😕'); }
+    }));
+  },
+  clipboard(box) {
+    box.innerHTML = `<h3>📋 Área de transferência</h3>
+      <div class="clip-text" data-role="clip">…</div>
+      <div class="row"><button class="glass-btn" data-t="read">🔄 Ler</button><button class="glass-btn" data-t="push">📤 Enviar</button></div>
+      <input class="w-input" placeholder="texto pra mandar pro PC">`;
+    const read = async () => {
+      try { const r = await api('/api/clipboard'); box.querySelector('[data-role="clip"]').textContent = r.text || '(vazio)'; }
+      catch (e) { box.querySelector('[data-role="clip"]').textContent = 'erro ao ler'; }
+    };
+    box.querySelector('[data-t="read"]').addEventListener('click', read);
+    box.querySelector('[data-t="push"]').addEventListener('click', async () => {
+      const text = box.querySelector('input').value;
+      if (!text) return;
+      try {
+        await api('/api/clipboard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+        toast('Enviado pro PC ✅');
+        read();
+      } catch (e) { toast('Erro: ' + e.message); }
+    });
+    read();
+  },
+  processes(box) {
+    box.innerHTML = `<h3>⚙️ Processos</h3><div class="w-list" data-role="procs"><span class="sub">carregando…</span></div>
+      <button class="glass-btn" data-t="atu" style="margin-top:8px">↻ Atualizar</button>`;
+    const load = async () => {
+      try {
+        const r = await api('/api/procs');
+        const items = Array.isArray(r.items) ? r.items : [r.items];
+        box.querySelector('[data-role="procs"]').innerHTML = items.map((p) => `<div class="w-item"><span>${p.Name}</span><span class="sub">${p.mb} MB</span></div>`).join('');
+      } catch (_) { box.querySelector('[data-role="procs"]').textContent = 'erro'; }
+    };
+    box.querySelector('[data-t="atu"]').addEventListener('click', load);
+    load();
+  },
+  gauge(box) {
+    box.innerHTML = `<h3>🎯 CPU</h3><div class="gauge">
+      <svg viewBox="0 0 120 70"><path class="gauge-bg" d="M10 60 A50 50 0 0 1 110 60"/><path class="gauge-fill" data-role="gauge-cpu" d="M10 60 A50 50 0 0 1 110 60"/></svg>
+      <div class="gauge-val" data-role="gauge-v">–%</div></div>`;
+    refreshSystem();
+  },
+  chart(box) {
+    box.innerHTML = `<h3>📉 Histórico CPU</h3><canvas class="w-chart" data-role="cpuChart" width="300" height="80"></canvas>`;
+    drawCpuCharts();
+  },
+  radio(box) {
+    box.innerHTML = `<h3>📻 Rádio</h3><div class="w-list" data-role="st"><span class="sub">carregando…</span></div><audio data-role="audio" hidden></audio>`;
+    fetch('https://de1.api.radio-browser.info/json/stations/topclick/6')
+      .then((r) => r.json())
+      .then((list) => {
+        box.querySelector('[data-role="st"]').innerHTML = list.map((s) =>
+          `<button class="glass-btn snip" data-u="${encodeURIComponent(s.url_resolved)}" data-n="${s.name.replace(/"/g, '')}">▶ ${s.name.slice(0, 30)}</button>`).join('');
+        box.querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', () => {
+          const a = box.querySelector('audio');
+          a.src = decodeURIComponent(b.dataset.u);
+          a.play().then(() => toast('Tocando: ' + b.dataset.n)).catch(() => toast('Não deu pra tocar 😕'));
+        }));
+      })
+      .catch(() => { box.querySelector('[data-role="st"]').textContent = 'sem conexão'; });
+  },
+  image(box, w) {
+    w.src = w.src || 'https://picsum.photos/400/240';
+    box.innerHTML = `<h3>🖼️ Imagem</h3><img class="w-img" src="${w.src}" alt="imagem"><input class="w-input" value="${w.src}" placeholder="URL da imagem">`;
+    box.querySelector('input').addEventListener('change', (e) => { w.src = e.target.value.trim(); saveDeck(); renderWidgets(); });
+  },
+  moon(box) {
+    const now = new Date();
+    const lp = 2551443;
+    const newMoon = new Date('2000-01-06T18:14:00Z').getTime() / 1000;
+    const phase = ((((now.getTime() / 1000 - newMoon) % lp) + lp) % lp) / lp;
+    const emoji = phase < .0625 || phase >= .9375 ? '🌑' : phase < .1875 ? '🌒' : phase < .3125 ? '🌓' : phase < .4375 ? '🌔' : phase < .5625 ? '🌕' : phase < .6875 ? '🌖' : phase < .8125 ? '🌗' : '🌘';
+    const name = phase < .0625 || phase >= .9375 ? 'Lua nova' : phase < .1875 ? 'Crescente fina' : phase < .3125 ? 'Quarto crescente' : phase < .4375 ? 'Crescente gibosa' : phase < .5625 ? 'Lua cheia' : phase < .6875 ? 'Minguante gibosa' : phase < .8125 ? 'Quarto minguante' : 'Minguante fina';
+    box.innerHTML = `<h3>🌙 Lua</h3><div class="w-center"><div class="moon-emoji">${emoji}</div><div class="sub">${name}</div></div>`;
+  },
+  water(box, w) {
+    w.ml = w.ml || 0;
+    box.innerHTML = `<h3>💧 Água</h3><div class="w-big">${w.ml} ml</div>
+      <div class="bar"><div class="bar-fill" style="width:${Math.min(100, w.ml / 20)}%"></div></div>
+      <div class="row"><button class="glass-btn" data-ml="250">+250</button><button class="glass-btn" data-ml="500">+500</button><button class="glass-btn" data-ml="0">↺</button></div>`;
+    box.querySelectorAll('[data-ml]').forEach((b) => b.addEventListener('click', () => {
+      w.ml = +b.dataset.ml ? w.ml + +b.dataset.ml : 0;
+      saveDeck();
+      renderWidgets();
+    }));
+  },
+  note(box) {
+    box.innerHTML = `<h3>📝 Nota rápida</h3><textarea class="w-input" rows="4" placeholder="escreva…"></textarea>`;
+    const ta = box.querySelector('textarea');
+    api('/api/notes').then((n) => { ta.value = n.text || ''; }).catch(() => {});
+    ta.addEventListener('change', () => {
+      api('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: ta.value }) })
+        .then(() => toast('Nota salva')).catch(() => toast('Erro ao salvar'));
+    });
+  },
+  power(box) {
+    box.innerHTML = `<h3>⚡ Energia</h3><div class="row">
+      <button class="glass-btn" data-s="lock">🔒 Bloquear</button>
+      <button class="glass-btn" data-s="sleep">😴 Dormir</button></div>`;
+    box.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Executar "' + b.dataset.s + '" no PC?')) return;
+      try { await runAction('sys', b.dataset.s); } catch (e) { toast('Erro: ' + e.message); }
+    }));
+  },
+  title(box) {
+    box.innerHTML = `<div class="w-title">open HoDroid</div><div class="sub">seu celular velho, novo de novo ◈</div>`;
+  },
+  pomodoro(box, w) {
+    w.duration = w.duration || 1500;
+    box.innerHTML = `<h3>🍅 Pomodoro</h3>
+      <div class="w-big" data-role="timer" data-start="${w.startedAt || 0}" data-dur="${w.duration}">25:00</div>
+      <div class="row"><button class="glass-btn" data-t="focus">▶ Foco 25</button><button class="glass-btn" data-t="break">☕ Pausa 5</button></div>`;
+    box.querySelector('[data-t="focus"]').addEventListener('click', () => { w.duration = 1500; w.startedAt = Date.now(); saveDeck(); renderWidgets(); });
+    box.querySelector('[data-t="break"]').addEventListener('click', () => { w.duration = 300; w.startedAt = Date.now(); saveDeck(); renderWidgets(); });
+    extraTick();
+  },
+});
+
+CATALOG.push(
+  { type: 'numpad', name: 'Numpad', icon: '🔢' },
+  { type: 'snippets', name: 'Trechos de texto', icon: '✂️' },
+  { type: 'clipboard', name: 'Área de transferência', icon: '📋' },
+  { type: 'processes', name: 'Processos do PC', icon: '⚙️' },
+  { type: 'gauge', name: 'Gauge CPU', icon: '🎯' },
+  { type: 'chart', name: 'Gráfico CPU', icon: '📉' },
+  { type: 'radio', name: 'Rádio online', icon: '📻' },
+  { type: 'image', name: 'Imagem / moldura', icon: '🖼️' },
+  { type: 'moon', name: 'Fase da lua', icon: '🌙' },
+  { type: 'water', name: 'Água', icon: '💧' },
+  { type: 'note', name: 'Nota rápida', icon: '📝' },
+  { type: 'power', name: 'Energia do PC', icon: '⚡' },
+  { type: 'title', name: 'Título', icon: '🔠' },
+  { type: 'pomodoro', name: 'Pomodoro', icon: '🍅' },
+);
+
+function drawCpuCharts() {
+  const hist = window.cpuHistory || [];
+  $$('[data-role="cpuChart"]').forEach((cv) => {
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    if (!hist.length) return;
+    const n = Math.max(59, hist.length - 1);
+    ctx.beginPath();
+    hist.forEach((v, i) => {
+      const x = (i / n) * W;
+      const y = H - (v / 100) * H;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = '#ff3b5c';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.lineTo((hist.length / n) * W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, 'rgba(255, 59, 92, .5)');
+    grad.addColorStop(1, 'rgba(255, 59, 92, 0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+}
 
 function renderWidgets() {
   const el = $('#widgets');

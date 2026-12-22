@@ -324,6 +324,36 @@ async function apiAction(req, res) {
   json(res, 400, { error: 'tipo de acao desconhecido: ' + type });
 }
 
+function apiClipboard(req, res) {
+  if (req.method === 'GET') {
+    exec('powershell -NoProfile -Command Get-Clipboard -Raw', { windowsHide: true, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+      json(res, 200, { text: err ? '' : String(stdout).replace(/\r?\n$/, '') });
+    });
+    return;
+  }
+  if (req.method === 'POST') {
+    readBody(req, 1e5).then((body) => {
+      let text = '';
+      try { text = String(JSON.parse(body).text ?? ''); } catch (_) {}
+      const b64 = Buffer.from(text, 'utf8').toString('base64');
+      const ps = `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}')) | Set-Clipboard`;
+      exec(ps, { shell: 'powershell.exe', windowsHide: true }, (err) => {
+        json(res, err ? 500 : 200, err ? { error: 'falhou' } : { ok: true });
+      });
+    }).catch((e) => json(res, 400, { error: String(e.message || e) }));
+    return;
+  }
+  json(res, 405, { error: 'metodo nao suportado' });
+}
+
+function apiProcs(res) {
+  const ps = "Get-Process | Sort-Object WS -Descending | Select-Object -First 10 Name, Id, @{n='mb';e={[int]($_.WS/1MB)}} | ConvertTo-Json -Compress";
+  exec(ps, { shell: 'powershell.exe', windowsHide: true, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+    if (err) return json(res, 500, { error: 'falhou ao listar processos' });
+    try { json(res, 200, { items: JSON.parse(stdout) }); } catch (_) { json(res, 200, { items: [] }); }
+  });
+}
+
 // ---------- Estatico ----------
 
 function staticFile(res, pathname) {
@@ -352,6 +382,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/notes') return apiNotes(req, res);
     if (p === '/api/exec') return apiExec(req, res);
     if (p === '/api/action') return apiAction(req, res);
+    if (p === '/api/clipboard') return apiClipboard(req, res);
+    if (p === '/api/procs') return apiProcs(res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {

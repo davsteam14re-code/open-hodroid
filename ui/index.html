@@ -160,12 +160,19 @@ Digite um comando abaixo e toque em Executar.
         <h3>🖥️ Tela extra (Weylus)</h3>
         <p class="sub">Use este celular como segunda tela do PC. No PC, rode o <b>Weylus</b> e abra o endereço dele abaixo.</p>
         <label>Endereço do Weylus
-          <input id="weylusUrl" placeholder="http://192.168.0.10:1701">
+          <input id="weylusUrl" placeholder="https://192.168.0.10:1701">
         </label>
         <div class="row">
           <button class="btn" id="saveWeylus">Conectar</button>
           <button class="btn ghost" id="clearWeylus">Limpar</button>
         </div>
+        <ol class="steps">
+          <li><b>No PC:</b> baixe o Weylus em <a href="https://github.com/H-M-H/Weylus/releases" target="_blank" rel="noopener">github.com/H-M-H/Weylus/releases</a> e abra o programa (no Windows tem instalador).</li>
+          <li><b>No PC:</b> o Weylus mostra um endereço tipo <code>https://192.168.0.10:1701</code>. Se o Windows perguntar do firewall, permita.</li>
+          <li><b>No celular:</b> esteja no mesmo Wi-Fi e abra esse endereço no navegador.</li>
+          <li>Aparece um aviso de certificado → toque em <b>Avançado → Continuar</b> (é normal, o certificado é caseiro).</li>
+          <li>Escolha <b>Tela / Screen mirroring</b> e pronto: a tela do PC aparece no celular, e o toque vira mouse.</li>
+        </ol>
       </article>
       <iframe id="weylusFrame" title="Weylus" hidden></iframe>
     </section>

@@ -417,6 +417,41 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 .quote { font-style: italic; color: var(--text-2); }
 .quote-author { color: var(--muted); font-size: 12px; margin-top: 6px; }
 
+/* ---------- Widgets extras (lote 2) ---------- */
+.numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.numpad .glass-btn { padding: 12px 0; font-size: 16px; }
+.snip { text-align: left; font-size: 13px; }
+.clip-text {
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  background: var(--code); border-radius: 10px; padding: 8px 10px;
+  margin-bottom: 8px; max-height: 90px; overflow: auto;
+  white-space: pre-wrap; word-break: break-word;
+}
+.w-chart { width: 100%; height: 90px; }
+.gauge { position: relative; width: 150px; margin: 0 auto; }
+.gauge svg { width: 100%; display: block; }
+.gauge-bg { fill: none; stroke: var(--surface-2); stroke-width: 10; stroke-linecap: round; }
+.gauge-fill {
+  fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round;
+  stroke-dasharray: 0 157; transition: stroke-dasharray .5s ease;
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+.gauge-val {
+  position: absolute; left: 0; right: 0; bottom: 0; text-align: center;
+  font-size: 20px; font-weight: 700; font-family: 'Orbitron', ui-monospace, monospace;
+}
+.w-center { display: grid; place-items: center; padding: 6px 0; }
+.moon-emoji { font-size: 44px; }
+.w-img { width: 100%; border-radius: 12px; margin-bottom: 8px; display: block; }
+.w-title { font-size: 22px; font-weight: 700; letter-spacing: .5px; }
+.steps {
+  color: var(--text-2); font-size: 13.5px;
+  padding-left: 20px; display: flex; flex-direction: column; gap: 6px;
+  margin: 10px 0 12px;
+}
+.steps code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+.steps a { color: var(--accent); }
+
 /* ---------- Folha do catálogo ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 40;
