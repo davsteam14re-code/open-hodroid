@@ -350,6 +350,56 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 .glass-btn .di { font-size: 24px; }
 .glass-btn .dl { font-size: 12px; color: var(--text-2); }
 
+/* ---------- Widgets extras (lote 1) ---------- */
+.analog {
+  position: relative; width: 120px; height: 120px; margin: 8px auto;
+  border-radius: 50%; border: 2px solid var(--line);
+  background: radial-gradient(circle at 50% 40%, var(--surface-2), transparent 70%);
+}
+.hand { position: absolute; left: 50%; bottom: 50%; transform-origin: bottom center; border-radius: 4px; background: var(--text); }
+.hand.hour { width: 5px; height: 30px; margin-left: -2.5px; }
+.hand.min { width: 4px; height: 42px; margin-left: -2px; }
+.hand.sec { width: 2px; height: 48px; margin-left: -1px; background: var(--accent); }
+.pin { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--accent); }
+.w-word { font-size: 17px; font-weight: 600; text-align: center; padding: 10px 0; text-transform: capitalize; }
+.w-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.w-chip {
+  display: flex; justify-content: space-between; gap: 6px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 10px; font-size: 13px;
+}
+.w-tz { color: var(--muted); }
+.w-tv { font-variant-numeric: tabular-nums; font-weight: 600; }
+.w-big { font-size: 30px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
+.w-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.w-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--surface-2); border-radius: 8px; padding: 6px 8px; min-width: 0;
+}
+.w-item a { color: var(--text-2); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-item a:hover { color: var(--accent); }
+.w-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.w-input {
+  width: 100%; padding: 8px 10px; border-radius: 10px; font-size: 13px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text);
+}
+.up { color: var(--ok); font-size: 12px; }
+.down { color: var(--bad); font-size: 12px; }
+.temp { font-size: 34px; font-weight: 800; }
+.chk { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
+.chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+.chk span { flex: 1; }
+.chk.done span { text-decoration: line-through; color: var(--muted); }
+.chk-del { border: none; background: none; color: var(--muted); cursor: pointer; }
+.breathe-circle {
+  width: 90px; height: 90px; border-radius: 50%; margin: 12px auto;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 60%, transparent), transparent 70%);
+  animation: breathe 8s ease-in-out infinite;
+}
+@keyframes breathe { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1.12); opacity: 1; } }
+.quote { font-style: italic; color: var(--text-2); }
+.quote-author { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
 /* ---------- Folha do catálogo ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 40;

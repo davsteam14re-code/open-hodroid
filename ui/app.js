@@ -352,6 +352,269 @@ const WIDGET_RENDER = {
   },
 };
 
+// ---------- lote 1: widgets extras ----------
+const WMO = {
+  0: 'Céu limpo', 1: 'Quase limpo', 2: 'Parcial. nublado', 3: 'Nublado',
+  45: 'Névoa', 48: 'Névoa gelada', 51: 'Garoa fraca', 53: 'Garoa', 55: 'Garoa forte',
+  61: 'Chuva fraca', 63: 'Chuva', 65: 'Chuva forte', 71: 'Neve fraca', 73: 'Neve', 75: 'Neve forte',
+  80: 'Pancadas', 81: 'Pancadas', 82: 'Pancadas fortes', 95: 'Tempestade', 96: 'Tempestade', 99: 'Tempestade',
+};
+
+const QUOTES = [
+  ['A simplicidade é o último grau de sofisticação.', 'Leonardo da Vinci'],
+  ['O que não pode ser criado não pode ser entendido.', 'Richard Feynman'],
+  ['Nada é tão poderoso quanto uma ideia cuja hora chegou.', 'Victor Hugo'],
+  ['Fique faminto, fique tolo.', 'Steve Jobs'],
+  ['A melhor forma de prever o futuro é inventá-lo.', 'Alan Kay'],
+  ['Devagar se vai ao longe.', 'Provérbio popular'],
+];
+
+function wordClock(now) {
+  const h = now.getHours(), m = now.getMinutes();
+  const horas = ['meia-noite', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'meio-dia', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze'];
+  const h12 = h % 12;
+  let base = horas[h === 12 ? 12 : h === 0 ? 0 : h12 === 0 && m >= 30 ? h12 + 1 : h12];
+  if (m < 5) return base + ' em ponto';
+  if (m < 20) return base + ' e ' + m;
+  if (m < 30) return base + ' e vinte' + (m > 20 ? ' e ' + (m - 20) : '');
+  if (m < 35) return 'quase meia hora depois da ' + base;
+  if (m < 50) return 'quarenta e quinze? não: ' + base;
+  // simplificação: minutos restantes para a próxima hora
+  const next = h === 23 ? 0 : h + 1;
+  const falta = 60 - m;
+  return falta + ' para ' + horas[next === 0 ? 0 : next === 12 ? 12 : next % 12 || 12];
+}
+
+Object.assign(WIDGET_RENDER, {
+  analog(box) {
+    box.innerHTML = `<h3>🕐 Relógio</h3><div class="analog">
+      <div class="hand hour" data-role="hand-h"></div>
+      <div class="hand min" data-role="hand-m"></div>
+      <div class="hand sec" data-role="hand-s"></div>
+      <div class="pin"></div></div>`;
+    extraTick();
+  },
+  wordclock(box) {
+    box.innerHTML = `<h3>🕐 Hora em palavras</h3><div class="w-word" data-role="wordclock">…</div>`;
+    extraTick();
+  },
+  worldclocks(box) {
+    const zones = [['São Paulo', 'America/Sao_Paulo'], ['Lisboa', 'Europe/Lisbon'], ['Nova York', 'America/New_York'], ['Tóquio', 'Asia/Tokyo']];
+    box.innerHTML = `<h3>🌍 Fusos horários</h3><div class="w-grid2">${zones.map(([n, tz]) =>
+      `<div class="w-chip"><span class="w-tz">${n}</span><span class="w-tv" data-role="world" data-tz="${tz}">--:--</span></div>`).join('')}</div>`;
+    extraTick();
+  },
+  countdown(box, w) {
+    box.innerHTML = `<h3>⏳ Contagem</h3>
+      <div class="w-big" data-role="countdown" data-until="${w.until || ''}">…</div>
+      <input type="date" class="w-input" value="${(w.until || '').slice(0, 10)}">`;
+    box.querySelector('input').addEventListener('change', (e) => {
+      w.until = e.target.value ? e.target.value + 'T00:00:00' : '';
+      saveDeck();
+      renderWidgets();
+    });
+    extraTick();
+  },
+  timer(box, w) {
+    w.duration = w.duration || 300;
+    box.innerHTML = `<h3>⏱️ Timer</h3>
+      <div class="w-big" data-role="timer" data-start="${w.startedAt || 0}" data-dur="${w.duration}">--:--</div>
+      <div class="row">
+        <button class="glass-btn" data-t="go">▶ Iniciar</button>
+        <button class="glass-btn" data-t="stop">⏸ Pausar</button>
+        <button class="glass-btn" data-t="reset">↺ Zerar</button>
+      </div>`;
+    box.querySelector('[data-t="go"]').addEventListener('click', () => { w.startedAt = Date.now(); saveDeck(); renderWidgets(); });
+    box.querySelector('[data-t="stop"]').addEventListener('click', () => { w.pausedLeft = Math.max(0, w.duration - Math.floor((Date.now() - w.startedAt) / 1000)); w.startedAt = 0; saveDeck(); renderWidgets(); });
+    box.querySelector('[data-t="reset"]').addEventListener('click', () => { w.startedAt = 0; w.pausedLeft = w.duration; saveDeck(); renderWidgets(); });
+    extraTick();
+  },
+  stopwatch(box, w) {
+    box.innerHTML = `<h3>⏲️ Cronômetro</h3>
+      <div class="w-big" data-role="stopwatch" data-start="${w.startedAt || 0}">00:00</div>
+      <div class="row">
+        <button class="glass-btn" data-t="go">▶</button>
+        <button class="glass-btn" data-t="reset">↺</button>
+      </div>`;
+    box.querySelector('[data-t="go"]').addEventListener('click', () => { w.startedAt = w.startedAt ? 0 : Date.now(); saveDeck(); renderWidgets(); });
+    box.querySelector('[data-t="reset"]').addEventListener('click', () => { w.startedAt = 0; saveDeck(); renderWidgets(); });
+    extraTick();
+  },
+  timeprogress(box) {
+    box.innerHTML = `<h3>📈 Progresso do tempo</h3>
+      <div class="w-line"><span>Dia</span><div class="bar"><div class="bar-fill" data-role="tp-day"></div></div><span class="vod" data-role="tp-dayv">–</span></div>
+      <div class="w-line"><span>Semana</span><div class="bar"><div class="bar-fill" data-role="tp-week"></div></div><span class="vod" data-role="tp-weekv">–</span></div>
+      <div class="w-line"><span>Mês</span><div class="bar"><div class="bar-fill" data-role="tp-month"></div></div><span class="vod" data-role="tp-monthv">–</span></div>
+      <div class="w-line"><span>Ano</span><div class="bar"><div class="bar-fill" data-role="tp-year"></div></div><span class="vod" data-role="tp-yearv">–</span></div>`;
+    extraTick();
+  },
+  weather(box) {
+    box.innerHTML = `<h3>🌤️ Clima</h3><div class="sub">carregando…</div>`;
+    const lat = -23.55, lon = -46.63; // São Paulo
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`)
+      .then((r) => r.json())
+      .then((d) => {
+        const cur = Math.round(d.current.temperature_2m);
+        const desc = WMO[d.current.weather_code] || 'Tempo';
+        const dias = d.daily.time.map((t, i) => {
+          const dd = new Date(t + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' });
+          return `<div class="w-item"><span>${dd}</span><span>${Math.round(d.daily.temperature_2m_max[i])}° / ${Math.round(d.daily.temperature_2m_min[i])}°</span></div>`;
+        }).join('');
+        box.innerHTML = `<h3>🌤️ Clima · São Paulo</h3>
+          <div class="w-row"><span class="temp">${cur}°</span><span class="sub">${desc}</span></div>
+          <div class="w-list">${dias}</div>`;
+      })
+      .catch(() => { box.innerHTML = `<h3>🌤️ Clima</h3><div class="sub">sem conexão 😕</div>`; });
+  },
+  crypto(box) {
+    box.innerHTML = `<h3>🪙 Cripto (BRL)</h3><div class="sub">carregando…</div>`;
+    fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=brl&include_24hr_change=true')
+      .then((r) => r.json())
+      .then((d) => {
+        const nomes = { bitcoin: '₿ BTC', ethereum: 'Ξ ETH', solana: '◎ SOL' };
+        const fmt = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+        box.innerHTML = `<h3>🪙 Cripto (BRL)</h3><div class="w-list">` +
+          Object.entries(d).map(([k, v]) => {
+            const ch = v.brl_24h_change ?? 0;
+            return `<div class="w-item"><span>${nomes[k] || k}</span><span><b>${fmt(v.brl)}</b> <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}%</span></span></div>`;
+          }).join('') + '</div>';
+      })
+      .catch(() => { box.innerHTML = `<h3>🪙 Cripto</h3><div class="sub">sem conexão 😕</div>`; });
+  },
+  rates(box) {
+    box.innerHTML = `<h3>💱 Câmbio (BRL)</h3><div class="sub">carregando…</div>`;
+    fetch('https://api.frankfurter.dev/v1/latest?base=BRL&symbols=USD,EUR')
+      .then((r) => r.json())
+      .then((d) => {
+        box.innerHTML = `<h3>💱 Câmbio</h3><div class="w-list">
+          <div class="w-item"><span>🇺🇸 USD</span><span>1 US$ = R$ ${(1 / d.rates.USD).toFixed(2)}</span></div>
+          <div class="w-item"><span>🇪🇺 EUR</span><span>1 € = R$ ${(1 / d.rates.EUR).toFixed(2)}</span></div>
+        </div>`;
+      })
+      .catch(() => { box.innerHTML = `<h3>💱 Câmbio</h3><div class="sub">sem conexão 😕</div>`; });
+  },
+  hn(box) {
+    box.innerHTML = `<h3>📰 Hacker News</h3><div class="sub">carregando…</div>`;
+    fetch('https://hacker-news.firebaseio.com/v0/topstories.json')
+      .then((r) => r.json())
+      .then(async (ids) => {
+        const items = await Promise.all(ids.slice(0, 5).map((id) =>
+          fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => r.json())));
+        box.innerHTML = `<h3>📰 Hacker News</h3><div class="w-list">` +
+          items.map((it) => `<div class="w-item"><a href="${it.url || 'https://news.ycombinator.com/item?id=' + it.id}" target="_blank" rel="noopener">${it.title}</a></div>`).join('') + '</div>';
+      })
+      .catch(() => { box.innerHTML = `<h3>📰 Hacker News</h3><div class="sub">sem conexão 😕</div>`; });
+  },
+  quote(box) {
+    const draw = () => {
+      const [q, a] = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      box.innerHTML = `<h3>💬 Frase</h3><div class="quote">“${q}”</div><div class="quote-author">— ${a}</div>
+        <button class="glass-btn" data-t="outra" style="margin-top:8px">Outra</button>`;
+      box.querySelector('[data-t="outra"]').addEventListener('click', draw);
+    };
+    draw();
+  },
+  breathe(box) {
+    box.innerHTML = `<h3>🧘 Respire</h3><div class="breathe-circle"></div><div class="sub" style="text-align:center">inspire fundo… solte devagar</div>`;
+  },
+  counter(box, w) {
+    w.n = w.n || 0;
+    box.innerHTML = `<h3>🔢 Contador</h3><div class="w-big" data-role="n">${w.n}</div>
+      <div class="row"><button class="glass-btn" data-t="minus">−</button><button class="glass-btn" data-t="plus">＋</button><button class="glass-btn" data-t="zero">0</button></div>`;
+    box.querySelector('[data-t="minus"]').addEventListener('click', () => { w.n--; saveDeck(); box.querySelector('[data-role="n"]').textContent = w.n; });
+    box.querySelector('[data-t="plus"]').addEventListener('click', () => { w.n++; saveDeck(); box.querySelector('[data-role="n"]').textContent = w.n; });
+    box.querySelector('[data-t="zero"]').addEventListener('click', () => { w.n = 0; saveDeck(); box.querySelector('[data-role="n"]').textContent = w.n; });
+  },
+  checklist(box, w) {
+    w.items = w.items || [{ text: 'Primeira tarefa', done: false }];
+    const draw = () => {
+      box.innerHTML = `<h3>☑️ Lista</h3><div class="w-list">${w.items.map((it, i) =>
+        `<label class="chk ${it.done ? 'done' : ''}"><input type="checkbox" data-i="${i}" ${it.done ? 'checked' : ''}><span>${it.text}</span><button data-del="${i}" class="chk-del">✕</button></label>`).join('')}</div>
+        <div class="row"><input class="w-input" placeholder="nova tarefa"><button class="glass-btn" data-t="add">＋</button></div>`;
+      box.querySelectorAll('input[type="checkbox"]').forEach((c) => c.addEventListener('change', () => {
+        w.items[+c.dataset.i].done = c.checked; saveDeck(); draw();
+      }));
+      box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+        w.items.splice(+b.dataset.del, 1); saveDeck(); draw();
+      }));
+      const add = () => {
+        const inp = box.querySelector('.w-input');
+        if (!inp.value.trim()) return;
+        w.items.push({ text: inp.value.trim(), done: false }); saveDeck(); draw();
+      };
+      box.querySelector('[data-t="add"]').addEventListener('click', add);
+      box.querySelector('.w-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    };
+    draw();
+  },
+});
+
+CATALOG.push(
+  { type: 'analog', name: 'Relógio analógico', icon: '🕐' },
+  { type: 'wordclock', name: 'Hora em palavras', icon: '🕐' },
+  { type: 'worldclocks', name: 'Fusos horários', icon: '🌍' },
+  { type: 'countdown', name: 'Contagem regressiva', icon: '⏳' },
+  { type: 'timer', name: 'Timer', icon: '⏱️' },
+  { type: 'stopwatch', name: 'Cronômetro', icon: '⏲️' },
+  { type: 'timeprogress', name: 'Progresso do tempo', icon: '📈' },
+  { type: 'weather', name: 'Clima', icon: '🌤️' },
+  { type: 'crypto', name: 'Cripto (BRL)', icon: '🪙' },
+  { type: 'rates', name: 'Câmbio', icon: '💱' },
+  { type: 'hn', name: 'Hacker News', icon: '📰' },
+  { type: 'quote', name: 'Frase do dia', icon: '💬' },
+  { type: 'breathe', name: 'Respirar', icon: '🧘' },
+  { type: 'counter', name: 'Contador', icon: '🔢' },
+  { type: 'checklist', name: 'Lista de tarefas', icon: '☑️' },
+);
+
+function extraTick() {
+  const now = new Date();
+  const h = now.getHours() % 12, m = now.getMinutes(), s = now.getSeconds();
+  $$('[data-role="hand-h"]').forEach((el) => { el.style.transform = `rotate(${(h + m / 60) * 30}deg)`; });
+  $$('[data-role="hand-m"]').forEach((el) => { el.style.transform = `rotate(${(m + s / 60) * 6}deg)`; });
+  $$('[data-role="hand-s"]').forEach((el) => { el.style.transform = `rotate(${s * 6}deg)`; });
+  $$('[data-role="wordclock"]').forEach((el) => { el.textContent = wordClock(now); });
+  $$('[data-role="world"]').forEach((el) => {
+    el.textContent = now.toLocaleTimeString('pt-BR', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit' });
+  });
+  $$('[data-role="countdown"]').forEach((el) => {
+    if (!el.dataset.until) { el.textContent = 'escolha a data'; return; }
+    const diff = new Date(el.dataset.until).getTime() - now.getTime();
+    if (diff <= 0) { el.textContent = '🎉 chegou!'; return; }
+    const d = Math.floor(diff / 86400000), hh = Math.floor(diff % 86400000 / 3600000), mm = Math.floor(diff % 3600000 / 60000);
+    el.textContent = `${d}d ${hh}h ${mm}min`;
+  });
+  $$('[data-role="timer"]').forEach((el) => {
+    const dur = +el.dataset.dur, start = +el.dataset.start;
+    let left = dur;
+    if (start) left = Math.max(0, dur - Math.floor((Date.now() - start) / 1000));
+    el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  });
+  $$('[data-role="stopwatch"]').forEach((el) => {
+    const start = +el.dataset.start;
+    const sec = start ? Math.floor((Date.now() - start) / 1000) : 0;
+    el.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  });
+  const dayMs = 86400000;
+  const startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = (now - startDay) / dayMs;
+  const weekStart = new Date(startDay); weekStart.setDate(startDay.getDate() - ((startDay.getDay() + 6) % 7));
+  const week = (now - weekStart) / (7 * dayMs);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const month = (now - monthStart) / (monthEnd - monthStart);
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const yearEnd = new Date(now.getFullYear() + 1, 0, 1);
+  const year = (now - yearStart) / (yearEnd - yearStart);
+  [['day', day], ['week', week], ['month', month], ['year', year]].forEach(([k, v]) => {
+    const pct = Math.min(100, Math.round(v * 100));
+    $$(`[data-role="tp-${k}"]`).forEach((el) => { el.style.width = pct + '%'; });
+    $$(`[data-role="tp-${k}v"]`).forEach((el) => { el.textContent = pct + '%'; });
+  });
+}
+extraTick();
+setInterval(extraTick, 1000);
+
 function renderWidgets() {
   const el = $('#widgets');
   el.innerHTML = '';
