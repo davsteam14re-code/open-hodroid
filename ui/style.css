@@ -452,6 +452,28 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 .steps code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
 .steps a { color: var(--accent); }
 
+/* ---------- Assistente ---------- */
+.chat {
+  display: flex; flex-direction: column; gap: 8px;
+  min-height: 45vh; max-height: 55vh; overflow: auto;
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  backdrop-filter: var(--glass); -webkit-backdrop-filter: var(--glass);
+  margin-bottom: 10px;
+}
+.msg {
+  max-width: 86%;
+  padding: 9px 13px; border-radius: 14px;
+  font-size: 14px; white-space: pre-wrap; word-break: break-word;
+}
+.msg.bot { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line); }
+.msg.user { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+.msg.loading { opacity: .6; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+.chat-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+
 /* ---------- Folha do catálogo ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 40;

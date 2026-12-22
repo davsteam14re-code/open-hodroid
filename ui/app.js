@@ -1010,3 +1010,105 @@ $('#clearWeylus').addEventListener('click', () => {
   localStorage.removeItem(WEYLUS_KEY);
   applyWeylus('');
 });
+
+// ---------- assistente ----------
+const chatMessages = [];
+function addMsg(text, who) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  div.textContent = text;
+  $('#chat').appendChild(div);
+  $('#chat').scrollTop = $('#chat').scrollHeight;
+  return div;
+}
+async function sendChat(text) {
+  if (!text.trim()) return;
+  addMsg(text, 'user');
+  chatMessages.push({ role: 'user', content: text });
+  const loading = addMsg('pensando…', 'bot loading');
+  try {
+    const r = await api('/api/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chatMessages }),
+    });
+    loading.remove();
+    addMsg(r.reply || '(sem resposta)', 'bot');
+    chatMessages.push({ role: 'assistant', content: r.reply || '' });
+  } catch (e) {
+    loading.remove();
+    addMsg('⚠️ ' + e.message, 'bot');
+  }
+}
+$('#chatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('#chatInput');
+  const text = input.value;
+  input.value = '';
+  sendChat(text);
+});
+$$('[data-prompt]').forEach((b) => b.addEventListener('click', () => { $('#chatInput').value = b.dataset.prompt; $('#chatInput').focus(); }));
+$$('[data-prompt-clip]').forEach((b) => b.addEventListener('click', async () => {
+  try {
+    const r = await api('/api/clipboard');
+    $('#chatInput').value = b.dataset.promptClip + '\n\n' + (r.text || '');
+  } catch (_) {
+    $('#chatInput').value = b.dataset.promptClip;
+  }
+  $('#chatInput').focus();
+}));
+
+// ---------- lote 3: mais widgets ----------
+Object.assign(WIDGET_RENDER, {
+  shortcuts(box) {
+    const ks = [['Copiar', 'ctrl+c'], ['Colar', 'ctrl+v'], ['Recortar', 'ctrl+x'], ['Desfazer', 'ctrl+z'], ['Refazer', 'ctrl+y'], ['Alt+Tab', 'alt+tab'], ['Enter', 'enter'], ['Fechar janela', 'alt+f4']];
+    box.innerHTML = `<h3>⌨️ Teclas rápidas</h3><div class="numpad">${ks.map(([l, k]) => `<button class="glass-btn" data-k="${k}">${l}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.k === 'alt+f4' && !confirm('Fechar a janela ativa do PC?')) return;
+      try { await runAction('keys', b.dataset.k); toast('Feito ✅', 1200); } catch (e) { toast('Erro: ' + e.message); }
+    }));
+  },
+  presentation(box) {
+    box.innerHTML = `<h3>📽️ Apresentação</h3>
+      <div class="row"><button class="glass-btn" data-k="left">◀ Anterior</button><button class="glass-btn" data-k="right">Próximo ▶</button></div>
+      <div class="row" style="margin-top:8px"><button class="glass-btn" data-k="f5">▶ Iniciar (F5)</button><button class="glass-btn" data-k="esc">⏹ Sair (Esc)</button></div>`;
+    box.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', async () => {
+      try { await runAction('keys', b.dataset.k); } catch (e) { toast('Erro: ' + e.message); }
+    }));
+  },
+  pet(box, w) {
+    w.hunger = w.hunger ?? 70;
+    const draw = () => {
+      const face = w.hunger > 60 ? '😺' : w.hunger > 30 ? '😿' : '🙀';
+      box.innerHTML = `<h3>🐾 Pet</h3><div class="w-center">
+        <div class="moon-emoji">${face}</div>
+        <div class="bar" style="width:80%"><div class="bar-fill" style="width:${w.hunger}%"></div></div>
+        <div class="sub">felicidade: ${w.hunger}%</div>
+        <button class="glass-btn" data-t="feed">🍖 Alimentar</button></div>`;
+      box.querySelector('[data-t="feed"]').addEventListener('click', () => {
+        w.hunger = Math.min(100, w.hunger + 15);
+        saveDeck();
+        draw();
+      });
+    };
+    draw();
+  },
+  photoframe(box) {
+    const show = () => {
+      box.innerHTML = `<h3>🖼️ Moldura</h3><img class="w-img" src="https://picsum.photos/seed/${Math.floor(Math.random() * 1000)}/400/240" alt="foto"><button class="glass-btn" data-t="new">🔄 Outra foto</button>`;
+      box.querySelector('[data-t="new"]').addEventListener('click', show);
+    };
+    show();
+  },
+  pagebuttons(box) {
+    const tabs = [['home', '🏠 Início'], ['assistant', '🤖 Assistente'], ['files', '📁 Arquivos'], ['deck', '🎛️ Deck'], ['terminal', '⌨️ Terminal'], ['system', '📊 Sistema'], ['notes', '📝 Notas'], ['screen', '🖥️ Tela'], ['settings', '⚙️ Ajustes']];
+    box.innerHTML = `<h3>🧭 Páginas</h3><div class="quick-actions">${tabs.map(([t, l]) => `<button class="qbtn" data-goto="${t}">${l}</button>`).join('')}</div>`;
+  },
+});
+CATALOG.push(
+  { type: 'shortcuts', name: 'Teclas rápidas', icon: '⌨️' },
+  { type: 'presentation', name: 'Controle de apresentação', icon: '📽️' },
+  { type: 'pet', name: 'Pet', icon: '🐾' },
+  { type: 'photoframe', name: 'Moldura de fotos', icon: '🖼️' },
+  { type: 'pagebuttons', name: 'Botões de páginas', icon: '🧭' },
+);

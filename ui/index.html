@@ -57,6 +57,23 @@
       </div>
     </section>
 
+    <!-- ASSISTENTE -->
+    <section id="tab-assistant" class="tab">
+      <div class="chat" id="chat">
+        <div class="msg bot">👋 Oi! Sou o Assistente do open HoDroid. Pergunte o que quiser — se tiver um modelo de IA configurado no servidor (Ollama ou API), eu respondo aqui mesmo.</div>
+      </div>
+      <div class="chat-quick">
+        <button class="qbtn" data-prompt="O que é o open HoDroid e o que ele faz?">O que é isso?</button>
+        <button class="qbtn" data-prompt="Me dê 3 ideias de widgets para um Stream Deck">Ideias</button>
+        <button class="qbtn" data-prompt-clip="Resuma este texto:">Resumir clipboard</button>
+      </div>
+      <form class="term-form" id="chatForm">
+        <span class="prompt">🤖</span>
+        <input id="chatInput" placeholder="Pergunte algo…" autocomplete="off">
+        <button class="btn" type="submit">Enviar</button>
+      </form>
+    </section>
+
     <!-- ARQUIVOS -->
     <section id="tab-files" class="tab">
       <div class="toolbar">
@@ -211,6 +228,7 @@ Digite um comando abaixo e toque em Executar.
 
   <nav class="tabs" id="tabs">
     <button data-tab="home" class="active"><span class="ti">🏠</span>Início</button>
+    <button data-tab="assistant"><span class="ti">🤖</span>Assistente</button>
     <button data-tab="files"><span class="ti">📁</span>Arquivos</button>
     <button data-tab="deck"><span class="ti">🎛️</span>Deck</button>
     <button data-tab="terminal"><span class="ti">⌨️</span>Terminal</button>

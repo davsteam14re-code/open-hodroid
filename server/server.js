@@ -324,10 +324,17 @@ async function apiAction(req, res) {
   json(res, 400, { error: 'tipo de acao desconhecido: ' + type });
 }
 
+const clipHistory = [];
+
 function apiClipboard(req, res) {
   if (req.method === 'GET') {
     exec('powershell -NoProfile -Command Get-Clipboard -Raw', { windowsHide: true, maxBuffer: 1024 * 1024 }, (err, stdout) => {
-      json(res, 200, { text: err ? '' : String(stdout).replace(/\r?\n$/, '') });
+      const text = err ? '' : String(stdout).replace(/\r?\n$/, '');
+      if (text && clipHistory[0] !== text) {
+        clipHistory.unshift(text);
+        if (clipHistory.length > 12) clipHistory.pop();
+      }
+      json(res, 200, { text, history: clipHistory });
     });
     return;
   }
@@ -351,6 +358,66 @@ function apiProcs(res) {
   exec(ps, { shell: 'powershell.exe', windowsHide: true, maxBuffer: 1024 * 1024 }, (err, stdout) => {
     if (err) return json(res, 500, { error: 'falhou ao listar processos' });
     try { json(res, 200, { items: JSON.parse(stdout) }); } catch (_) { json(res, 200, { items: [] }); }
+  });
+}
+
+async function fetchJson(url, opts = {}, timeout = 10000) {
+  const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(timeout) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+const ASSISTANT_SYSTEM = 'Você é o Assistente do open HoDroid, um app open source (AGPL-3.0) que transforma um celular Android antigo em servidor caseiro, painel/Stream Deck e segunda tela do PC. Responda em português do Brasil, de forma curta e direta.';
+
+async function apiAssistant(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'use POST' });
+  let body = {};
+  try { body = JSON.parse(await readBody(req, 2e5)); } catch (_) {}
+  const messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
+  if (!messages.length) return json(res, 400, { error: 'mensagens vazias' });
+
+  // 1) Ollama local (sem chave)
+  const ollama = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
+  try {
+    const tags = await fetchJson(ollama + '/api/tags', {}, 1500);
+    const models = (tags.models || []).map((m) => m.name);
+    if (models.length) {
+      const model = process.env.OLLAMA_MODEL || models.find((m) => /llama|qwen|mistral|phi|gemma/i.test(m)) || models[0];
+      const out = await fetchJson(ollama + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          stream: false,
+          messages: [{ role: 'system', content: ASSISTANT_SYSTEM }, ...messages],
+        }),
+      }, 120000);
+      return json(res, 200, { reply: (out.message && out.message.content) || '', provider: 'ollama · ' + model });
+    }
+  } catch (_) { /* sem ollama */ }
+
+  // 2) Qualquer API compatível com OpenAI
+  const key = process.env.OPENAI_API_KEY;
+  const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  if (key) {
+    try {
+      const out = await fetchJson(base + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: ASSISTANT_SYSTEM }, ...messages],
+        }),
+      }, 120000);
+      return json(res, 200, { reply: (out.choices && out.choices[0] && out.choices[0].message.content) || '', provider: model });
+    } catch (e) {
+      return json(res, 502, { error: 'falha no provedor de IA: ' + e.message });
+    }
+  }
+
+  json(res, 503, {
+    error: 'Nenhuma IA configurada. Instale o Ollama (ollama.com) e rode "ollama run llama3.2", ou defina OPENAI_API_KEY no ambiente do servidor.',
   });
 }
 
@@ -384,6 +451,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/action') return apiAction(req, res);
     if (p === '/api/clipboard') return apiClipboard(req, res);
     if (p === '/api/procs') return apiProcs(res);
+    if (p === '/api/assistant') return apiAssistant(req, res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {
