@@ -240,12 +240,25 @@ function renderDeck() {
   }
 }
 async function runDeckButton(b) {
-  if (b.type === 'url') {
-    window.open(b.value, '_blank');
-  } else {
+  if (b.type === 'url') return window.open(b.value, '_blank');
+  if (b.type === 'text') {
     try { await navigator.clipboard.writeText(b.value); toast('Copiado: ' + b.value); }
     catch (_) { toast('Não consegui copiar 😕'); }
+    return;
   }
+  if (b.type === 'goto') return go(b.value);
+  // acoes executadas pelo servidor
+  toast('Executando…', 1200);
+  try {
+    const r = await api('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: b.type, value: b.value }),
+    });
+    const out = (r.stdout || '').trim();
+    if (r.code !== 0 || r.stderr) toast('Erro: ' + ((r.stderr || out).slice(0, 80) || 'falhou'), 3200);
+    else toast(out ? 'OK: ' + out.slice(0, 60) : 'Feito ✅');
+  } catch (e) { toast('Erro: ' + e.message, 3200); }
 }
 $('#editDeckBtn').addEventListener('click', () => {
   editing = !editing;
@@ -253,6 +266,21 @@ $('#editDeckBtn').addEventListener('click', () => {
   $('#deckForm').hidden = true;
   renderDeck();
 });
+const DECK_PLACEHOLDERS = {
+  url: 'https://exemplo.com',
+  text: 'Texto que será copiado',
+  goto: 'files | deck | terminal | system | notes | screen | settings',
+  cmd: 'ex.: explorer .',
+  app: 'ex.: C:\\Windows\\System32\\notepad.exe',
+  keys: 'ex.: ctrl+shift+m',
+  media: 'playpause | next | prev | stop | mute | volup | voldown',
+  sys: 'lock | sleep',
+};
+function updateDeckPlaceholder() {
+  const t = $('#deckType').value;
+  $('#deckValue').placeholder = DECK_PLACEHOLDERS[t] || '';
+}
+$('#deckType').addEventListener('change', updateDeckPlaceholder);
 function openDeckForm(i) {
   editIndex = i;
   const f = $('#deckForm');
@@ -263,6 +291,7 @@ function openDeckForm(i) {
   $('#deckLabel').value = b.label || '';
   $('#deckType').value = b.type || 'url';
   $('#deckValue').value = b.value || '';
+  updateDeckPlaceholder();
 }
 $('#deckCancel').addEventListener('click', () => { $('#deckForm').hidden = true; });
 $('#deckForm').addEventListener('submit', async (e) => {

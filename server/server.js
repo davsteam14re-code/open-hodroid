@@ -183,8 +183,13 @@ function apiUpload(req, res, url) {
 const DEFAULT_DECK = {
   buttons: [
     { icon: '🌐', label: 'Navegador', type: 'url', value: 'https://example.com' },
+    { icon: '📁', label: 'Arquivos', type: 'goto', value: 'files' },
+    { icon: '⌨️', label: 'Terminal', type: 'goto', value: 'terminal' },
+    { icon: '⏯️', label: 'Mídia', type: 'media', value: 'playpause' },
+    { icon: '🔇', label: 'Mudo', type: 'media', value: 'mute' },
+    { icon: '🔒', label: 'Bloquear', type: 'sys', value: 'lock' },
     { icon: '📋', label: 'Copiar', type: 'text', value: 'Ola do open HoDroid!' },
-    { icon: '🎵', label: 'YouTube', type: 'url', value: 'https://youtube.com' },
+    { icon: '🧮', label: 'Calculadora', type: 'app', value: 'C:\\Windows\\System32\\calc.exe' },
   ],
 };
 
@@ -237,6 +242,73 @@ async function apiExec(req, res) {
   });
 }
 
+// Converte "ctrl+shift+m" na sintaxe do SendKeys ("^+m")
+function toSendKeys(combo) {
+  const mods = { ctrl: '^', control: '^', shift: '+', alt: '%' };
+  const special = {
+    enter: '{ENTER}', esc: '{ESC}', escape: '{ESC}', tab: '{TAB}', space: ' ',
+    backspace: '{BACKSPACE}', delete: '{DELETE}', insert: '{INSERT}',
+    up: '{UP}', down: '{DOWN}', left: '{LEFT}', right: '{RIGHT}',
+    home: '{HOME}', end: '{END}', pageup: '{PGUP}', pagedown: '{PGDN}',
+    f1: '{F1}', f2: '{F2}', f3: '{F3}', f4: '{F4}', f5: '{F5}', f6: '{F6}',
+    f7: '{F7}', f8: '{F8}', f9: '{F9}', f10: '{F10}', f11: '{F11}', f12: '{F12}',
+  };
+  let prefix = '', key = '';
+  for (const part of combo.toLowerCase().split('+').map((s) => s.trim()).filter(Boolean)) {
+    if (mods[part] !== undefined) prefix += mods[part];
+    else key = part;
+  }
+  return prefix + (special[key] || key);
+}
+
+const WIN_ONLY = new Set(['app', 'keys', 'media', 'sys']);
+const MEDIA_ACTIONS = new Set(['playpause', 'next', 'prev', 'stop', 'mute', 'volup', 'voldown']);
+const SYS_ACTIONS = new Set(['lock', 'sleep']);
+
+async function apiAction(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'use POST' });
+  let body = {};
+  try { body = JSON.parse(await readBody(req, 1e5)); } catch (_) {}
+  const type = String(body.type || '');
+  const value = String(body.value || '');
+
+  if (WIN_ONLY.has(type) && process.platform !== 'win32') {
+    return json(res, 400, { error: 'esta acao so funciona no Windows' });
+  }
+  const done = (err, stdout, stderr) => json(res, 200, {
+    code: err ? 1 : 0,
+    stdout: String(stdout || ''),
+    stderr: String(stderr || ''),
+  });
+  const opts = { timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true };
+
+  if (type === 'cmd') {
+    if (!value.trim()) return json(res, 400, { error: 'comando vazio' });
+    return exec(value, opts, done);
+  }
+  if (type === 'app') {
+    if (!value.trim()) return json(res, 400, { error: 'programa vazio' });
+    return exec(`Start-Process "${value.replace(/"/g, '')}"`, { ...opts, shell: 'powershell.exe' }, done);
+  }
+  if (type === 'keys') {
+    if (!/^[a-zA-Z0-9+^%~(){}\[\] ]+$/.test(value)) return json(res, 400, { error: 'teclas invalidas' });
+    const send = toSendKeys(value).replace(/'/g, "''");
+    const ps = `$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys('${send}')`;
+    return exec(ps, { ...opts, shell: 'powershell.exe' }, done);
+  }
+  if (type === 'media') {
+    if (!MEDIA_ACTIONS.has(value)) return json(res, 400, { error: 'acao de midia invalida: ' + value });
+    const script = path.join(__dirname, 'actions', 'media.ps1');
+    return exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${script}" -Action ${value}`, opts, done);
+  }
+  if (type === 'sys') {
+    if (!SYS_ACTIONS.has(value)) return json(res, 400, { error: 'acao de sistema invalida: ' + value });
+    const script = path.join(__dirname, 'actions', 'sys.ps1');
+    return exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${script}" -Action ${value}`, opts, done);
+  }
+  json(res, 400, { error: 'tipo de acao desconhecido: ' + type });
+}
+
 // ---------- Estatico ----------
 
 function staticFile(res, pathname) {
@@ -264,6 +336,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/deck') return apiDeck(req, res);
     if (p === '/api/notes') return apiNotes(req, res);
     if (p === '/api/exec') return apiExec(req, res);
+    if (p === '/api/action') return apiAction(req, res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {

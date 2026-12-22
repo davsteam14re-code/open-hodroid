@@ -45,7 +45,10 @@
             <button class="qbtn" data-goto="files">📁 Arquivos</button>
             <button class="qbtn" data-goto="deck">🎛️ Painel</button>
             <button class="qbtn" data-goto="terminal">⌨️ Terminal</button>
+            <button class="qbtn" data-goto="system">📊 Sistema</button>
+            <button class="qbtn" data-goto="notes">📝 Notas</button>
             <button class="qbtn" data-goto="screen">🖥️ Tela</button>
+            <button class="qbtn" data-goto="settings">⚙️ Ajustes</button>
           </div>
         </article>
       </div>
@@ -79,9 +82,15 @@
           <select id="deckType">
             <option value="url">Abrir link</option>
             <option value="text">Copiar texto</option>
+            <option value="goto">Ir para aba</option>
+            <option value="cmd">Rodar comando</option>
+            <option value="app">Abrir programa</option>
+            <option value="keys">Pressionar teclas</option>
+            <option value="media">Mídia (play, next, mute…)</option>
+            <option value="sys">Sistema (bloquear, dormir)</option>
           </select>
         </label>
-        <label>Valor <input id="deckValue" placeholder="https://… ou texto"></label>
+        <label>Valor <input id="deckValue" placeholder="https://…"></label>
         <div class="row">
           <button type="submit" class="btn">Salvar</button>
           <button type="button" class="btn ghost" id="deckCancel">Cancelar</button>
