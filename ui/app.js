@@ -403,7 +403,8 @@ Object.assign(WIDGET_RENDER, {
       <div class="hand hour" data-role="hand-h"></div>
       <div class="hand min" data-role="hand-m"></div>
       <div class="hand sec" data-role="hand-s"></div>
-      <div class="pin"></div></div>`;
+      <div class="pin"></div>
+      <div class="analog-digital" data-role="analogtime">--:--</div></div>`;
     extraTick();
   },
   wordclock(box) {
@@ -585,6 +586,9 @@ function extraTick() {
   $$('[data-role="hand-h"]').forEach((el) => { el.style.transform = `rotate(${(h + m / 60) * 30}deg)`; });
   $$('[data-role="hand-m"]').forEach((el) => { el.style.transform = `rotate(${(m + s / 60) * 6}deg)`; });
   $$('[data-role="hand-s"]').forEach((el) => { el.style.transform = `rotate(${s * 6}deg)`; });
+  $$('[data-role="analogtime"]').forEach((el) => {
+    el.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  });
   $$('[data-role="wordclock"]').forEach((el) => { el.textContent = wordClock(now); });
   $$('[data-role="world"]').forEach((el) => {
     el.textContent = now.toLocaleTimeString('pt-BR', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit' });
