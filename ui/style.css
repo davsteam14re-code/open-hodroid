@@ -526,6 +526,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 .catalog-item { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 13px; }
 .catalog-item .ci { font-size: 18px; }
 
+/* ---------- Screensaver ---------- */
+.screensaver {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center; align-content: center; gap: 14px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  opacity: 0; pointer-events: none;
+  transition: opacity 6s ease;
+}
+.screensaver.on { opacity: 1; pointer-events: auto; }
+.screensaver .cat {
+  width: 120px; height: 120px;
+  fill: var(--text);
+  filter: drop-shadow(0 0 24px var(--accent));
+  animation: catfloat 6s ease-in-out infinite;
+}
+.screensaver .ss-text {
+  font-family: 'Orbitron', ui-monospace, monospace;
+  letter-spacing: 4px; color: var(--muted);
+  font-size: 12px; text-transform: uppercase;
+}
+@keyframes catfloat { 50% { transform: translateY(-10px); } }
+
 /* ---------- Desktop ---------- */
 @media (min-width: 720px) {
   .topbar { padding: 18px 22px 10px; }

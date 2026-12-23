@@ -1055,6 +1055,18 @@ $('#runWeylus').addEventListener('click', async () => {
 });
 refreshWeylusState();
 
+// ---------- screensaver (2 min parado -> gatinho do GitHub) ----------
+const SS_TIMEOUT = 120000;
+let ssTimer = null;
+function armScreensaver() {
+  $('#screensaver').classList.remove('on');
+  clearTimeout(ssTimer);
+  ssTimer = setTimeout(() => { $('#screensaver').classList.add('on'); }, SS_TIMEOUT);
+}
+['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart'].forEach((ev) =>
+  window.addEventListener(ev, armScreensaver, { passive: true }));
+armScreensaver();
+
 // ---------- assistente ----------
 const chatMessages = [];
 function addMsg(text, who) {
