@@ -1283,3 +1283,54 @@ Object.assign(WIDGET_RENDER, {
   },
 });
 CATALOG.push({ type: 'trackpad', name: 'Trackpad (mouse do PC)', icon: '🖱️' });
+
+// ---------- lote 7: diversão e utilidades ----------
+Object.assign(WIDGET_RENDER, {
+  dice(box) {
+    const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+    box.innerHTML = `<h3>🎲 Dado</h3><div class="w-center">
+      <div class="moon-emoji" data-role="face">🎲</div>
+      <button class="glass-btn" data-t="roll">Rolar</button></div>`;
+    box.querySelector('[data-t="roll"]').addEventListener('click', () => {
+      box.querySelector('[data-role="face"]').textContent = faces[Math.floor(Math.random() * 6)];
+    });
+  },
+  coin(box) {
+    box.innerHTML = `<h3>🪙 Cara ou coroa</h3><div class="w-center">
+      <div class="moon-emoji" data-role="res">🪙</div>
+      <button class="glass-btn" data-t="flip">Jogar</button></div>`;
+    box.querySelector('[data-t="flip"]').addEventListener('click', () => {
+      box.querySelector('[data-role="res"]').textContent = Math.random() < 0.5 ? '🙂 Cara' : '👑 Coroa';
+    });
+  },
+  cliphistory(box) {
+    box.innerHTML = `<h3>📋 Histórico de cópias</h3>
+      <div class="w-list" data-role="hist"><span class="sub">carregando…</span></div>
+      <button class="glass-btn" data-t="read" style="margin-top:8px">↻ Ler agora</button>`;
+    const load = async () => {
+      try {
+        const r = await api('/api/clipboard');
+        const list = r.history || [];
+        box.querySelector('[data-role="hist"]').innerHTML = list.length
+          ? list.map((t) => `<div class="w-item"><span class="clip-item">${t.replace(/</g, '&lt;').slice(0, 80)}</span></div>`).join('')
+          : '<span class="sub">nada copiado ainda</span>';
+      } catch (_) { box.querySelector('[data-role="hist"]').textContent = 'erro'; }
+    };
+    box.querySelector('[data-t="read"]').addEventListener('click', load);
+    load();
+  },
+  netinfo(box) {
+    box.innerHTML = `<h3>🌐 Rede</h3><div class="w-list" data-role="net"><span class="sub">…</span></div>`;
+    api('/api/network').then((n) => {
+      box.querySelector('[data-role="net"]').innerHTML = n.addrs.length
+        ? n.addrs.map((a) => `<div class="w-item"><span>${a.iface}</span><span>${a.address}:${n.port}</span></div>`).join('')
+        : '<span class="sub">sem rede</span>';
+    }).catch(() => {});
+  },
+});
+CATALOG.push(
+  { type: 'dice', name: 'Dado', icon: '🎲' },
+  { type: 'coin', name: 'Cara ou coroa', icon: '🪙' },
+  { type: 'cliphistory', name: 'Histórico de cópias', icon: '📋' },
+  { type: 'netinfo', name: 'Rede / IPs', icon: '🌐' },
+);

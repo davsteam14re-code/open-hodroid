@@ -133,8 +133,8 @@ body {
 /* ---------- Navegacao: barra inferior no celular ---------- */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: flex; gap: 2px;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  display: flex; gap: 4px;
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
   overflow-x: auto; scrollbar-width: none;
   background: color-mix(in srgb, var(--bg) 72%, transparent);
   backdrop-filter: blur(18px) saturate(150%);
@@ -143,13 +143,20 @@ body {
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button {
   flex: 1 0 auto;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-width: 64px; padding: 6px 8px;
-  border: none; border-radius: 12px; background: transparent;
-  color: var(--muted); font: inherit; font-size: 10.5px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 74px; padding: 9px 10px;
+  border: 1px solid transparent; border-radius: 14px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 11.5px; cursor: pointer;
 }
-.tabs button .ti { font-size: 19px; line-height: 1; }
-.tabs button.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+.tabs button .ti { font-size: 24px; line-height: 1; }
+.tabs button.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 25%, transparent);
+  font-weight: 600;
+}
+.tabs button.active .ti { filter: drop-shadow(0 0 6px var(--accent)); }
 
 /* ---------- Conteudo ---------- */
 main {
@@ -509,6 +516,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 }
 .trackpad .hint { color: var(--muted); font-size: 12px; pointer-events: none; text-align: center; padding: 0 16px; }
 .trackpad:active { border-color: var(--accent); box-shadow: inset 0 0 30px color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* ---------- extras lote 7 ---------- */
+.clip-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 
 /* ---------- Folha do catálogo ---------- */
 .sheet {
