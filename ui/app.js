@@ -1232,3 +1232,54 @@ Object.assign(WIDGET_RENDER, {
   },
 });
 CATALOG.push({ type: 'wordcraft', name: 'Wordcraft (jogo de palavras)', icon: '🔤' });
+
+// ---------- lote 6: trackpad (celular como mouse do PC) ----------
+Object.assign(WIDGET_RENDER, {
+  trackpad(box) {
+    box.innerHTML = `<h3>🖱️ Trackpad</h3>
+      <div class="trackpad" data-role="pad"><span class="hint">arraste o dedo aqui pra mover o mouse</span></div>
+      <div class="row" style="margin-top:8px">
+        <button class="glass-btn" data-m="left">👆 Esquerdo</button>
+        <button class="glass-btn" data-m="right">👉 Direito</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="glass-btn" data-m="scrollup">🔼 Rolar</button>
+        <button class="glass-btn" data-m="scrolldown">🔽 Rolar</button>
+      </div>`;
+    const pad = box.querySelector('[data-role="pad"]');
+    let last = null, acc = { dx: 0, dy: 0 }, pending = false;
+    const send = (payload) => api('/api/mouse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+    const flush = () => {
+      if (!acc.dx && !acc.dy) { pending = false; return; }
+      const { dx, dy } = acc;
+      acc = { dx: 0, dy: 0 };
+      send({ action: 'move', dx, dy }).finally(() => { pending = false; });
+    };
+    const move = (x, y) => {
+      if (!last) { last = { x, y }; return; }
+      acc.dx += Math.round((x - last.x) * 1.6);
+      acc.dy += Math.round((y - last.y) * 1.6);
+      last = { x, y };
+      if (!pending) { pending = true; setTimeout(flush, 150); }
+    };
+    pad.addEventListener('touchstart', (e) => { last = null; move(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+    pad.addEventListener('touchmove', (e) => { move(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+    pad.addEventListener('touchend', () => { last = null; });
+    // mouse (teste no PC)
+    let dragging = false;
+    pad.addEventListener('mousedown', (e) => { dragging = true; last = null; move(e.clientX, e.clientY); });
+    window.addEventListener('mousemove', (e) => { if (dragging) move(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', () => { dragging = false; last = null; });
+    box.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+      const m = b.dataset.m;
+      if (m === 'left' || m === 'right') send({ action: 'click', button: m });
+      else send({ action: 'scroll', dy: m === 'scrollup' ? 3 : -3 });
+      toast('Enviado ✅', 900);
+    }));
+  },
+});
+CATALOG.push({ type: 'trackpad', name: 'Trackpad (mouse do PC)', icon: '🖱️' });

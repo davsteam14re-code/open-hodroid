@@ -617,7 +617,7 @@ const ACTIONS_DIR = IS_PKG ? path.join(BASE, 'actions') : path.join(__dirname, '
 if (IS_PKG) {
   try {
     fs.mkdirSync(ACTIONS_DIR, { recursive: true });
-    for (const f of ['media.ps1', 'sys.ps1']) {
+    for (const f of ['media.ps1', 'sys.ps1', 'mouse.ps1']) {
       fs.writeFileSync(path.join(ACTIONS_DIR, f), fs.readFileSync(path.join(__dirname, 'actions', f), 'utf8'));
     }
   } catch (_) { /* segue sem */ }
@@ -666,6 +666,27 @@ function apiWeylusStart(req, res) {
   });
 }
 
+function apiMouse(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'use POST' });
+  if (process.platform !== 'win32') return json(res, 400, { error: 'so funciona no Windows' });
+  readBody(req, 1e4).then((body) => {
+    let b = {};
+    try { b = JSON.parse(body || '{}'); } catch (_) {}
+    const action = String(b.action || 'move');
+    if (!['move', 'click', 'scroll'].includes(action)) return json(res, 400, { error: 'acao invalida' });
+    const clamp = (v) => Math.max(-500, Math.min(500, parseInt(v, 10) || 0));
+    const dx = clamp(b.dx);
+    const dy = clamp(b.dy);
+    const button = b.button === 'right' ? 'right' : 'left';
+    const script = path.join(ACTIONS_DIR, 'mouse.ps1');
+    exec(
+      `powershell -NoProfile -ExecutionPolicy Bypass -File "${script}" -Action ${action} -Dx ${dx} -Dy ${dy} -Button ${button}`,
+      { timeout: 10000, windowsHide: true },
+      (err, stdout, stderr) => json(res, err ? 500 : 200, err ? { error: String(stderr || err.message) } : { ok: true })
+    );
+  }).catch((e) => json(res, 400, { error: String(e.message || e) }));
+}
+
 // ---------- Estatico ----------
 
 function staticFile(res, pathname) {
@@ -703,6 +724,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/weylus/status') return apiWeylusStatus(res);
     if (p === '/api/weylus/download') return apiWeylusDownload(req, res);
     if (p === '/api/weylus/start') return apiWeylusStart(req, res);
+    if (p === '/api/mouse') return apiMouse(req, res);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'api desconhecida' });
     return staticFile(res, p);
   } catch (e) {
