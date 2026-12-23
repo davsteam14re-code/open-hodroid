@@ -9,7 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { exec } = require('child_process');
+const { exec, spawn, execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 // Quando empacotado como .exe (pkg/SEA), arquivos graváveis vão pra pasta do usuário
@@ -135,6 +135,13 @@ function apiFiles(res, url) {
   const base = resolveSource(url.searchParams.get('root'));
   if (!base) return json(res, 400, { error: 'fonte invalida' });
   const rel = url.searchParams.get('path') || '';
+  if (isAdbRoot(base)) {
+    try {
+      const items = adbList(base, rel);
+      items.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
+      return json(res, 200, { path: rel.replace(/\\/g, '/'), root: base, items });
+    } catch (e) { return json(res, 503, { error: String(e.message || e) }); }
+  }
   const dir = safeJoin(base, rel);
   if (!dir) return json(res, 400, { error: 'caminho invalido' });
   if (!fs.existsSync(dir)) return json(res, 404, { error: 'nao existe' });
@@ -152,6 +159,20 @@ function apiFiles(res, url) {
 function apiDownload(res, url) {
   const base = resolveSource(url.searchParams.get('root'));
   if (!base) return json(res, 400, { error: 'fonte invalida' });
+  if (isAdbRoot(base)) {
+    const dev = adbDevice();
+    if (!dev) return json(res, 503, { error: 'celular desconectado' });
+    const p = adbPath(base, url.searchParams.get('path'));
+    const ext = path.extname(p).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Content-Disposition': 'attachment; filename="' + encodeURIComponent(p.split('/').pop()) + '"',
+    });
+    const proc = spawn(ADB, ['-s', dev, 'exec-out', 'cat', p]);
+    proc.stdout.pipe(res);
+    proc.on('error', () => res.destroy());
+    return;
+  }
   const file = safeJoin(base, url.searchParams.get('path'));
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     return json(res, 404, { error: 'arquivo nao encontrado' });
@@ -168,6 +189,16 @@ function apiDownload(res, url) {
 function apiDelete(res, url) {
   const base = resolveSource(url.searchParams.get('root'));
   if (!base) return json(res, 400, { error: 'fonte invalida' });
+  if (isAdbRoot(base)) {
+    const dev = adbDevice();
+    if (!dev) return json(res, 503, { error: 'celular desconectado' });
+    if (!url.searchParams.get('path')) return json(res, 400, { error: 'caminho invalido' });
+    try {
+      const p = adbPath(base, url.searchParams.get('path'));
+      execSync(`"${ADB}" -s ${dev} shell "rm -rf '${p}'"`);
+      return json(res, 200, { ok: true });
+    } catch (e) { return json(res, 500, { error: String(e.message || e) }); }
+  }
   const target = safeJoin(base, url.searchParams.get('path'));
   if (!target || target === base) return json(res, 400, { error: 'caminho invalido' });
   if (!fs.existsSync(target)) return json(res, 404, { error: 'nao existe' });
@@ -180,6 +211,22 @@ function apiUpload(req, res, url) {
   if (!name) return json(res, 400, { error: 'nome obrigatorio' });
   const base = resolveSource(url.searchParams.get('root'));
   if (!base) return json(res, 400, { error: 'fonte invalida' });
+  if (isAdbRoot(base)) {
+    const dev = adbDevice();
+    if (!dev) return json(res, 503, { error: 'celular desconectado' });
+    const destino = adbPath(base, url.searchParams.get('path') || '') + '/' + path.basename(name);
+    const tmp = path.join(os.tmpdir(), 'ohd-up-' + Date.now() + '-' + path.basename(name));
+    const ws = fs.createWriteStream(tmp);
+    req.pipe(ws);
+    ws.on('finish', () => {
+      exec(`"${ADB}" -s ${dev} push "${tmp}" "${destino}"`, { windowsHide: true }, (err, stdout, stderr) => {
+        try { fs.unlinkSync(tmp); } catch (_) {}
+        if (err) return json(res, 500, { error: String(stderr || err.message).slice(0, 300) });
+        json(res, 200, { ok: true, saved: destino });
+      });
+    });
+    return;
+  }
   const dir = safeJoin(base, url.searchParams.get('path') || '');
   if (!dir) return json(res, 400, { error: 'caminho invalido' });
   fs.mkdirSync(dir, { recursive: true });
@@ -444,6 +491,8 @@ function apiNetwork(res) {
 
 function apiDrives(res) {
   const drives = [{ name: 'open HoDroid', path: STORAGE }];
+  const dev = adbDevice();
+  if (dev) drives.push({ name: 'Celular (' + dev + ')', path: 'adb:///sdcard', total: null, free: null });
   if (process.platform === 'win32') {
     for (let i = 67; i <= 90; i++) {
       const letter = String.fromCharCode(i) + ':\\';
@@ -465,8 +514,56 @@ function apiDrives(res) {
   json(res, 200, { drives });
 }
 
+// ---------- celular via adb ----------
+function findAdb() {
+  const candidates = [
+    process.env.ADB,
+    path.join(process.env.LOCALAPPDATA || '', 'platform-tools', 'adb.exe'),
+    'adb',
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      if (c === 'adb') { execSync('adb version', { stdio: 'ignore' }); return 'adb'; }
+      if (fs.existsSync(c)) return c;
+    } catch (_) { /* tenta o proximo */ }
+  }
+  return null;
+}
+const ADB = findAdb();
+
+function adbDevice() {
+  if (!ADB) return null;
+  try {
+    const out = execSync(`"${ADB}" devices`, { encoding: 'utf8' });
+    const line = out.split('\n').slice(1).find((l) => /\tdevice$/.test(l.trim()) || /\s+device$/.test(l));
+    return line ? line.split('\t')[0].trim() : null;
+  } catch (_) { return null; }
+}
+
+function isAdbRoot(base) { return typeof base === 'string' && base.startsWith('adb://'); }
+
+function adbPath(root, rel) {
+  const base = root.replace(/^adb:\/\//, '') || '/sdcard';
+  const clean = String(rel || '').replace(/\\/g, '/').split('/').filter((s) => s && s !== '.' && s !== '..');
+  if (/['"]/.test(base)) throw new Error('caminho invalido');
+  return (base + (clean.length ? '/' + clean.join('/') : '')).replace(/\/+/g, '/');
+}
+
+function adbList(base, rel) {
+  const dev = adbDevice();
+  if (!dev) throw new Error('celular desconectado');
+  const p = adbPath(base, rel);
+  const out = execSync(`"${ADB}" -s ${dev} shell "cd '${p}' && stat -c '%F|%s|%Y|%n' * 2>/dev/null"`, { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  return out.split('\n').filter(Boolean).map((line) => {
+    const [tipo, size, mtime, ...resto] = line.split('|');
+    return { name: resto.join('|'), dir: /diretor/i.test(tipo), size: Number(size) || 0, mtime: (Number(mtime) || 0) * 1000 };
+  });
+}
+
 function resolveSource(rootParam) {
   if (!rootParam) return STORAGE;
+  if (rootParam.startsWith('adb://')) return rootParam;
   const p = path.resolve(rootParam);
   if (p === STORAGE) return STORAGE;
   if (process.platform === 'win32' && /^[A-Za-z]:\\?$/.test(rootParam)) return p;

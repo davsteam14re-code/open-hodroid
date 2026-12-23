@@ -171,6 +171,8 @@ async function loadSources() {
     const sel = $('#sourceSelect');
     sel.innerHTML = r.drives.map((d) =>
       `<option value="${d.path}">${d.name}${d.free != null ? ' · ' + humanSize(d.free) + ' livres' : ''}</option>`).join('');
+    const phone = r.drives.find((d) => d.path.startsWith('adb://'));
+    if (phone) sel.value = phone.path;
     sourceRoot = sel.value;
   } catch (_) {}
 }

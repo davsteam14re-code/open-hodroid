@@ -6,7 +6,8 @@
   "main": "server/server.js",
   "bin": "server/server.js",
   "scripts": {
-    "start": "node server/server.js"
+    "start": "node server/server.js",
+    "desktop": "electron desktop/main.js"
   },
   "pkg": {
     "assets": [
@@ -16,5 +17,8 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
   }
 }
